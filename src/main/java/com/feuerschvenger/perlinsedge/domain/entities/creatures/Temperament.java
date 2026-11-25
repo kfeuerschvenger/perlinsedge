@@ -15,11 +15,21 @@ public enum Temperament {
 
     private final boolean fleesFromPlayer;
 
+    /**
+     * Creates a temperament.
+     *
+     * @param fleesFromPlayer whether a creature of this temperament runs from the player and from a hit
+     */
     Temperament(boolean fleesFromPlayer) {
         this.fleesFromPlayer = fleesFromPlayer;
     }
 
-    /** @return true when a creature of this temperament runs from the player and from a hit */
+    /**
+     * Tells whether a creature of this temperament runs from the player: when the player comes within the flee radius
+     * of its species and when it is hurt. A temperament that does not flee holds its ground or goes on the attack.
+     *
+     * @return true when a creature of this temperament runs from the player and from a hit
+     */
     public boolean fleesFromPlayer() {
         return fleesFromPlayer;
     }
