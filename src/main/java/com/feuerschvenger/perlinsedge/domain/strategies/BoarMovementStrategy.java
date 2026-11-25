@@ -27,12 +27,13 @@ public class BoarMovementStrategy implements CreatureMovementStrategy {
      *
      * @param homeX tile column the boar keeps near when it wanders
      * @param homeY tile row the boar keeps near when it wanders
-     * @param seed  seed of its wander and of its waits for a tile another creature holds, such as
-     *              {@link SpawnSeed#of(int, int)}
+     * @param wanderSeed seed of its wander, such as {@link SpawnSeed#of(int, int, int, SpawnSeed.Purpose)} for the
+     *                   wander purpose
+     * @param chaseSeed  seed of its waits for a tile another creature holds, which is another stream than the wander
      */
-    public BoarMovementStrategy(int homeX, int homeY, long seed) {
-        this.wander = new AnimalMovementStrategy(Species.BOAR, homeX, homeY, seed);
-        this.chaser = new WalkingChaser(Species.BOAR.speeds().run(), CHASE_RANGE, seed, ChaseTrigger.PROVOKED);
+    public BoarMovementStrategy(int homeX, int homeY, long wanderSeed, long chaseSeed) {
+        this.wander = new AnimalMovementStrategy(Species.BOAR, homeX, homeY, wanderSeed);
+        this.chaser = new WalkingChaser(Species.BOAR.speeds().run(), CHASE_RANGE, chaseSeed, ChaseTrigger.PROVOKED);
     }
 
     /**

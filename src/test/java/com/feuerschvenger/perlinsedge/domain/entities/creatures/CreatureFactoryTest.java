@@ -102,6 +102,17 @@ class CreatureFactoryTest {
         assertInstanceOf(BoarAttackStrategy.class, boar.getAttackStrategy());
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Species.class, names = {"RABBIT", "BOAR", "DUCK", "FROG"})
+    void theSpawnIndexIsPassedToTheAnimalsAndTheSameIndexBuildsTheSameClass(Species species) {
+        final Creature first = CreatureFactory.create(species, TILE_X, TILE_Y, 0);
+        final Creature respawn = CreatureFactory.create(species, TILE_X, TILE_Y, 1);
+
+        assertEquals(first.getClass(), respawn.getClass());
+        assertEquals(species, respawn.species());
+        assertNotSame(first.getMovementStrategy(), respawn.getMovementStrategy());
+    }
+
     @Test
     void everyCallBuildsANewCreatureWithStrategiesOfItsOwn() {
         final Creature first = CreatureFactory.create(Species.SKELETON, TILE_X, TILE_Y);

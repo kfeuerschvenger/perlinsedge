@@ -22,7 +22,21 @@ public class Boar extends Animal {
      * @param startY tile row it starts on
      */
     public Boar(int startX, int startY) {
-        this(startX, startY, new BoarMovementStrategy(startX, startY, SpawnSeed.of(startX, startY)));
+        this(startX, startY, 0);
+    }
+
+    /**
+     * Creates a boar that rests on a tile, with a walk and a chase that depend on how many creatures spawned before it.
+     *
+     * @param startX     tile column it starts on
+     * @param startY     tile row it starts on
+     * @param spawnIndex how many animals of the kind spawned before this one, so a respawn on the same tile walks
+     *                   another way
+     */
+    public Boar(int startX, int startY, int spawnIndex) {
+        this(startX, startY, new BoarMovementStrategy(startX, startY,
+                SpawnSeed.of(startX, startY, spawnIndex, SpawnSeed.Purpose.WANDER),
+                SpawnSeed.of(startX, startY, spawnIndex, SpawnSeed.Purpose.CHASE)));
     }
 
     /** Wires the attack of the boar to the chase it shares its provocation with. */

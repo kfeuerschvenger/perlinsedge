@@ -19,7 +19,19 @@ public class Duck extends Animal {
      * @param startY tile row it starts on
      */
     public Duck(int startX, int startY) {
-        super(startX, startY, Species.DUCK,
-                new AnimalMovementStrategy(Species.DUCK, startX, startY, SpawnSeed.of(startX, startY)));
+        this(startX, startY, 0);
+    }
+
+    /**
+     * Creates a duck that rests on a tile, with a walk that depends on how many creatures spawned before it.
+     *
+     * @param startX     tile column it starts on
+     * @param startY     tile row it starts on
+     * @param spawnIndex how many animals of the kind spawned before this one, so a respawn on the same tile walks
+     *                   another way
+     */
+    public Duck(int startX, int startY, int spawnIndex) {
+        super(startX, startY, Species.DUCK, new AnimalMovementStrategy(Species.DUCK, startX, startY,
+                SpawnSeed.of(startX, startY, spawnIndex, SpawnSeed.Purpose.WANDER)));
     }
 }
