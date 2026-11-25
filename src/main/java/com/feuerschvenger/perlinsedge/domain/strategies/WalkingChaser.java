@@ -11,8 +11,8 @@ import java.util.LinkedList;
 import java.util.Random;
 
 /**
- * The walking chase shared by the hostile creatures that follow the player on foot (it is hostile-only: animals never
- * chase): it walks the shortest path to the player
+ * The walking chase shared by the creatures that follow the player on foot, the monsters and the boar that fights
+ * back: it walks the shortest path to the player
  * and stops on a tile next to them, diagonals included, and it gives up under the rules of {@link ChaseLeash}.
  * The enemy only ever walks tile centre to tile centre along a path that the pathfinder built from walkable tiles
  * without cutting a corner, so it never enters water, a resource or a building.
@@ -64,9 +64,21 @@ final class WalkingChaser {
      *                            on, so the same seed always gives the same waits
      */
     WalkingChaser(double speedTilesPerSecond, ChaseRange range, long seed) {
+        this(speedTilesPerSecond, range, seed, ChaseTrigger.PROXIMITY);
+    }
+
+    /**
+     * Creates a chaser that is not chasing.
+     *
+     * @param speedTilesPerSecond walking speed
+     * @param range               aggro, leash and lose distances
+     * @param seed                seed of the first wait for a held tile, as in the constructor without a trigger
+     * @param trigger             what starts the chase: the player coming close, or only an alert
+     */
+    WalkingChaser(double speedTilesPerSecond, ChaseRange range, long seed, ChaseTrigger trigger) {
         this.speedTilesPerSecond = speedTilesPerSecond;
         this.random = new Random(seed);
-        this.leash = new ChaseLeash(range);
+        this.leash = new ChaseLeash(range, trigger);
     }
 
     /**
@@ -119,6 +131,11 @@ final class WalkingChaser {
     /** @return true while the enemy is chasing the player */
     boolean isChasing() {
         return leash.isChasing();
+    }
+
+    /** @return true while the chaser has a step left to walk, even when the chase is over */
+    boolean hasPath() {
+        return !path.isEmpty();
     }
 
     /**
