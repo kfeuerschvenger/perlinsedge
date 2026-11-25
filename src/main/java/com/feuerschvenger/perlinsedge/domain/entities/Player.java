@@ -26,7 +26,7 @@ import java.util.function.BiFunction;
  * Handles pathfinding, movement interpolation, inventory management, and resource interaction.
  */
 @Slf4j
-public class Player extends Entity implements Container {
+public class Player extends Entity implements Container, AnimalProvoker {
     // ==================================================================
     //  Constants
     // ==================================================================
@@ -836,13 +836,6 @@ public class Player extends Entity implements Container {
     @Override
     public double getRenderOffsetY() { return RENDER_OFFSET_Y; }
 
-    /**
-     * The player provokes the animals that fight back.
-     *
-     * @return always true
-     */
-    @Override
-    public boolean provokesAnimals() { return true; }
     @Override
     public double getMaxHealth() { return MAX_HEALTH; }
     public List<Item> getInventory() { return Collections.unmodifiableList(inventory); }

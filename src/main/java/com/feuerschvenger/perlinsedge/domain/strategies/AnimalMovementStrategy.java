@@ -124,7 +124,9 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * A hurt animal that can flee runs from whoever hurt it, whatever the distance.
+     * A hurt animal that can flee runs from the player, whatever the distance. The source is not read: the flight
+     * always runs from the player, as the only thing that damages an animal today is the player's blow. A
+     * source that is not the player would need a flight from its own position.
      *
      * @param self   the animal that was hurt
      * @param source who dealt the damage, or null when the source is not known

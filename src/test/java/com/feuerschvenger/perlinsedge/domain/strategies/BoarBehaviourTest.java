@@ -123,12 +123,13 @@ class BoarBehaviourTest {
     }
 
     @Test
-    void aBoarHurtWithoutAKnownSourceIsProvokedToo() {
+    void aBoarHurtWithoutAKnownSourceIsNotProvoked() {
         final Boar boar = new Boar(HOME, HOME);
 
         boar.takeDamage(1.0);
+        boar.takeDamage(1.0, null);
 
-        assertTrue(((BoarMovementStrategy) boar.getMovementStrategy()).isChasing());
+        assertFalse(((BoarMovementStrategy) boar.getMovementStrategy()).isChasing());
     }
 
     @Test

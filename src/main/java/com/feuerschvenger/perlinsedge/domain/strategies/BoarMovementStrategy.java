@@ -1,6 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.strategies;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig.EnemyConfig.ChaseRange;
+import com.feuerschvenger.perlinsedge.domain.entities.AnimalProvoker;
 import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
@@ -53,16 +54,16 @@ public class BoarMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * A hit makes the boar chase the player, from wherever it stands. A hit from a source that does not provoke
-     * animals, such as another creature, does nothing, and a hit from an unknown source provokes, as the plain damage
-     * of {@link Creature#takeDamage(double)} has no source to judge.
+     * A hit makes the boar chase the player, from wherever it stands. Only a hit from an {@link AnimalProvoker}, which
+     * is the player, provokes it: a hit from another creature does nothing, and so does one from an unknown source,
+     * such as the plain damage of {@link Creature#takeDamage(double)}.
      *
      * @param self   the boar that was hurt
      * @param source who dealt the damage, or null when the source is not known
      */
     @Override
     public void onHurt(Creature self, Entity source) {
-        if (source == null || source.provokesAnimals()) {
+        if (source instanceof AnimalProvoker) {
             chaser.alert();
         }
     }
