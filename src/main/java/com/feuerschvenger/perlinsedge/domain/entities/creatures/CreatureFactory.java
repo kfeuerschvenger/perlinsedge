@@ -1,5 +1,9 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.entities.animals.Boar;
+import com.feuerschvenger.perlinsedge.domain.entities.animals.Duck;
+import com.feuerschvenger.perlinsedge.domain.entities.animals.Frog;
+import com.feuerschvenger.perlinsedge.domain.entities.animals.Rabbit;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Mimic;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Skeleton;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
@@ -29,6 +33,10 @@ public final class CreatureFactory {
             case SLIME -> new Slime(tileX, tileY);
             case SKELETON -> new Skeleton(tileX, tileY);
             case MIMIC -> new Mimic(tileX, tileY);
+            case RABBIT -> new Rabbit(tileX, tileY);
+            case BOAR -> new Boar(tileX, tileY);
+            case DUCK -> new Duck(tileX, tileY);
+            case FROG -> new Frog(tileX, tileY);
         };
     }
 }

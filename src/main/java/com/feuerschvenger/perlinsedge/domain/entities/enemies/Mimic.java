@@ -15,7 +15,7 @@ public class Mimic extends Enemy {
     // ==================================================================
     //  Configuration Constants
     // ==================================================================
-    private static final double MAX_HEALTH = 50.0;
+    private static final double MAX_HEALTH = Species.MIMIC.maxHealth();
     private static final double ATTACK_DAMAGE = 20.0;
     private static final double ATTACK_COOLDOWN = 2.0;
 

@@ -1,0 +1,25 @@
+package com.feuerschvenger.perlinsedge.domain.entities.animals;
+
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Animal;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
+import com.feuerschvenger.perlinsedge.domain.strategies.AnimalMovementStrategy;
+import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
+
+/**
+ * A small, quick animal of open land that runs from the player and from a hit.
+ * It never attacks: it is built with the null attack of every animal that does not fight. Its movement is the
+ * shared {@link AnimalMovementStrategy}, with the numbers and the habitat of {@link Species#RABBIT}.
+ */
+public class Rabbit extends Animal {
+
+    /**
+     * Creates a rabbit that rests on a tile, which is also the home it wanders around.
+     *
+     * @param startX tile column it starts on
+     * @param startY tile row it starts on
+     */
+    public Rabbit(int startX, int startY) {
+        super(startX, startY, Species.RABBIT,
+                new AnimalMovementStrategy(Species.RABBIT, startX, startY, SpawnSeed.of(startX, startY)));
+    }
+}
