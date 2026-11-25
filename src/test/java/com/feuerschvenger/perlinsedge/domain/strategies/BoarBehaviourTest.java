@@ -7,6 +7,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureFactory;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.TerrainGrid;
+import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
 import com.feuerschvenger.perlinsedge.domain.pathfinding.CreatureOccupancy;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileType;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -127,6 +129,25 @@ class BoarBehaviourTest {
         boar.takeDamage(1.0);
 
         assertTrue(((BoarMovementStrategy) boar.getMovementStrategy()).isChasing());
+    }
+
+    @Test
+    void aBoarHurtByAnotherCreatureIsNotProvokedAndOnePlayerHitProvokesIt() {
+        final Boar boar = new Boar(HOME, HOME);
+        final BoarMovementStrategy movement = (BoarMovementStrategy) boar.getMovementStrategy();
+
+        boar.takeDamage(1.0, new Slime(HOME + 3, HOME));
+        assertFalse(movement.isChasing(), "a monster's hit is not the player's blow");
+
+        boar.takeDamage(1.0, new Player(HOME + 3, HOME));
+        assertTrue(movement.isChasing(), "the player's blow provokes it");
+    }
+
+    @Test
+    void theWanderAndTheChaseOfABoarDrawFromDifferentSeeds() {
+        assertNotEquals(SpawnSeed.of(HOME, HOME, 0, SpawnSeed.Purpose.WANDER),
+                SpawnSeed.of(HOME, HOME, 0, SpawnSeed.Purpose.CHASE));
+        assertInstanceOf(BoarMovementStrategy.class, new Boar(HOME, HOME, 3).getMovementStrategy());
     }
 
     @Test

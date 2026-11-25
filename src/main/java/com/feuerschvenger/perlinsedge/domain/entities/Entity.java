@@ -209,6 +209,16 @@ public abstract class Entity {
      */
     public abstract double getRenderOffsetY();
 
+    /**
+     * Tells whether a hit from this entity provokes an animal that fights back. Nothing does by default, and the
+     * player does, so a boar answers the player's blows and no other source of damage.
+     *
+     * @return true when an animal that fights back turns on this entity once hurt by it
+     */
+    public boolean provokesAnimals() {
+        return false;
+    }
+
     // ==================================================================
     //  Getters
     // ==================================================================

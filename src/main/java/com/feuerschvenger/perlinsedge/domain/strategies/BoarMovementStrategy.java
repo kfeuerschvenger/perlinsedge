@@ -53,14 +53,18 @@ public class BoarMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * A hit makes the boar chase the attacker, from wherever it stands.
+     * A hit makes the boar chase the player, from wherever it stands. A hit from a source that does not provoke
+     * animals, such as another creature, does nothing, and a hit from an unknown source provokes, as the plain damage
+     * of {@link Creature#takeDamage(double)} has no source to judge.
      *
      * @param self   the boar that was hurt
      * @param source who dealt the damage, or null when the source is not known
      */
     @Override
     public void onHurt(Creature self, Entity source) {
-        chaser.alert();
+        if (source == null || source.provokesAnimals()) {
+            chaser.alert();
+        }
     }
 
     /** @return true while the boar is chasing the player, which is when it fights back */

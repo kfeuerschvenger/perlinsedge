@@ -835,6 +835,14 @@ public class Player extends Entity implements Container {
 
     @Override
     public double getRenderOffsetY() { return RENDER_OFFSET_Y; }
+
+    /**
+     * The player provokes the animals that fight back.
+     *
+     * @return always true
+     */
+    @Override
+    public boolean provokesAnimals() { return true; }
     @Override
     public double getMaxHealth() { return MAX_HEALTH; }
     public List<Item> getInventory() { return Collections.unmodifiableList(inventory); }
