@@ -9,6 +9,13 @@ import com.feuerschvenger.perlinsedge.config.AppConfig.EnemyConfig.ChaseRange;
 enum ChaseTrigger {
     /** The chase starts when the player is within the aggro range: the monsters. */
     PROXIMITY {
+        /**
+         * Starts the chase when the player is within the aggro range.
+         *
+         * @param distanceTiles distance from the creature to the player in tiles
+         * @param range         the aggro, leash and lose distances of the creature
+         * @return true when the player is within the aggro range
+         */
         @Override
         boolean startsAt(double distanceTiles, ChaseRange range) {
             return distanceTiles <= range.aggroTiles();
@@ -16,6 +23,13 @@ enum ChaseTrigger {
     },
     /** The chase starts only on an alert, never by proximity: the animals that fight back. */
     PROVOKED {
+        /**
+         * Never starts the chase by the player's approach, only an alert does.
+         *
+         * @param distanceTiles distance from the creature to the player in tiles
+         * @param range         the aggro, leash and lose distances of the creature
+         * @return always false
+         */
         @Override
         boolean startsAt(double distanceTiles, ChaseRange range) {
             return false;
