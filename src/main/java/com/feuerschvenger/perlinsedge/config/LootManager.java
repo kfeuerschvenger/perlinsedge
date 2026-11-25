@@ -38,11 +38,13 @@ public final class LootManager {
     private static final int MIMIC_CRYSTALS_MIN = 3;
     private static final int MIMIC_CRYSTALS_MAX = 10;
     private static final int MIMIC_POTION_MAX = 3;
+    private static final int RABBIT_MEAT = 1;
     private static final int RABBIT_LEATHER_MAX = 1;
     private static final int BOAR_MEAT_MIN = 2;
     private static final int BOAR_MEAT_MAX = 3;
     private static final int BOAR_LEATHER_MIN = 1;
     private static final int BOAR_LEATHER_MAX = 2;
+    private static final int DUCK_MEAT = 1;
     private static final int FROG_MEAT_MAX = 1;
 
     // Singleton instance
@@ -152,7 +154,7 @@ public final class LootManager {
 
         // Animals: raw meat and leather, the only source of both
         creatureLootTables.put(Species.RABBIT, Arrays.asList(
-                new LootEntry(ItemType.RAW_MEAT, 1, 1),
+                new LootEntry(ItemType.RAW_MEAT, RABBIT_MEAT, RABBIT_MEAT),
                 new LootEntry(ItemType.LEATHER, 0, RABBIT_LEATHER_MAX)
         ));
         creatureLootTables.put(Species.BOAR, Arrays.asList(
@@ -160,7 +162,7 @@ public final class LootManager {
                 new LootEntry(ItemType.LEATHER, BOAR_LEATHER_MIN, BOAR_LEATHER_MAX)
         ));
         creatureLootTables.put(Species.DUCK, Arrays.asList(
-                new LootEntry(ItemType.RAW_MEAT, 1, 1)
+                new LootEntry(ItemType.RAW_MEAT, DUCK_MEAT, DUCK_MEAT)
         ));
         creatureLootTables.put(Species.FROG, Arrays.asList(
                 new LootEntry(ItemType.RAW_MEAT, 0, FROG_MEAT_MAX)

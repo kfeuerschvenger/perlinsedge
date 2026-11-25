@@ -162,8 +162,10 @@ public class CombatManager {
     /**
      * Gives the seed of the next loot draw: the world seed stepped once per death and scrambled, so the drops of a
      * world follow from its seed and from the order of the kills, and two deaths draw unrelated quantities.
+     *
+     * @return the seed of the draw of the death that is being processed
      */
-    private long nextLootSeed() {
+    long nextLootSeed() {
         deaths++;
         return Hashes.scramble(gameState.getWorldSeed() + Hashes.GOLDEN_GAMMA * deaths);
     }

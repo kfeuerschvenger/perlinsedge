@@ -6,6 +6,8 @@ import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -196,6 +198,15 @@ class LootManagerTest {
                         .anyMatch(seed -> !describe(loot.generateLootForCreature(Species.BOAR, new Random(seed)))
                                 .equals(describe(first))),
                 "a boar does not always drop the same");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Species.class)
+    void everySpeciesHasALootEntryThatDropsSomething(Species species) {
+        final boolean dropsSomething = Stream.generate(() -> creatureLoot(species)).limit(DRAWS)
+                .anyMatch(drops -> !drops.isEmpty());
+
+        assertTrue(dropsSomething, species + " has no loot table entry");
     }
 
     private static String describe(List<Item> items) {
