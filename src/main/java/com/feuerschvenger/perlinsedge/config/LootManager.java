@@ -1,8 +1,6 @@
 package com.feuerschvenger.perlinsedge.config;
 
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Mimic;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Skeleton;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
@@ -11,13 +9,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.random.RandomGenerator;
 
 /**
- * Manages loot generation for resources and enemies using predefined loot tables.
+ * Manages loot generation for resources and creatures using predefined loot tables.
  * Implements the Singleton pattern to ensure a single instance manages all loot configurations.
  */
 public final class LootManager {
@@ -33,20 +31,26 @@ public final class LootManager {
     private static final int IRON_DEPOSIT_ORE_MAX = 3;
     private static final int IRON_DEPOSIT_STONE_MAX = 2;
 
-    // Quantity ranges of the enemy drops
+    // Quantity ranges of the creature drops
     private static final int SLIME_BALL_MAX = 3;
     private static final int SKELETON_BONE_MIN = 2;
     private static final int SKELETON_BONE_MAX = 4;
     private static final int MIMIC_CRYSTALS_MIN = 3;
     private static final int MIMIC_CRYSTALS_MAX = 10;
     private static final int MIMIC_POTION_MAX = 3;
+    private static final int RABBIT_LEATHER_MAX = 1;
+    private static final int BOAR_MEAT_MIN = 2;
+    private static final int BOAR_MEAT_MAX = 3;
+    private static final int BOAR_LEATHER_MIN = 1;
+    private static final int BOAR_LEATHER_MAX = 2;
+    private static final int FROG_MEAT_MAX = 1;
 
     // Singleton instance
     private static final LootManager INSTANCE = new LootManager();
 
     // Loot tables configuration
     private final Map<ResourceType, List<LootEntry>> resourceLootTables = new EnumMap<>(ResourceType.class);
-    private final Map<Class<?>, List<LootEntry>> enemyLootTables = new HashMap<>();
+    private final Map<Species, List<LootEntry>> creatureLootTables = new EnumMap<>(Species.class);
 
     /**
      * Private constructor to enforce Singleton pattern.
@@ -54,7 +58,7 @@ public final class LootManager {
      */
     private LootManager() {
         initializeResourceLootTables();
-        initializeEnemyLootTables();
+        initializeCreatureLootTables();
     }
 
     /**
@@ -76,18 +80,20 @@ public final class LootManager {
      */
     public List<Item> generateLootForResource(ResourceType resourceType) {
         List<LootEntry> entries = resourceLootTables.getOrDefault(resourceType, Collections.emptyList());
-        return generateLootItems(entries);
+        return generateLootItems(entries, ThreadLocalRandom.current());
     }
 
     /**
-     * Generates loot items for a specific enemy class.
+     * Generates loot items for a species of creature. Every quantity is drawn from the generator given, so a seeded
+     * generator gives the same drop every time.
      *
-     * @param enemyClass The class of enemy to generate loot for
+     * @param species The species to generate loot for
+     * @param random  The source of the quantities, which the caller seeds
      * @return List of generated items (may be empty)
      */
-    public List<Item> generateLootForEnemy(Class<?> enemyClass) {
-        List<LootEntry> entries = enemyLootTables.getOrDefault(enemyClass, Collections.emptyList());
-        return generateLootItems(entries);
+    public List<Item> generateLootForCreature(Species species, RandomGenerator random) {
+        List<LootEntry> entries = creatureLootTables.getOrDefault(species, Collections.emptyList());
+        return generateLootItems(entries, random);
     }
 
     // Loot Table Initialization --------------------------------------------------
@@ -125,23 +131,39 @@ public final class LootManager {
     }
 
     /**
-     * Initializes loot tables for all enemy types.
+     * Initializes loot tables for all species of creature.
      */
-    private void initializeEnemyLootTables() {
-        // Slime enemy loot
-        enemyLootTables.put(Slime.class, Arrays.asList(
+    private void initializeCreatureLootTables() {
+        // Slime loot
+        creatureLootTables.put(Species.SLIME, Arrays.asList(
                 new LootEntry(ItemType.SLIME_BALL, 1, SLIME_BALL_MAX)
         ));
 
-        // Skeleton enemy loot
-        enemyLootTables.put(Skeleton.class, Arrays.asList(
+        // Skeleton loot
+        creatureLootTables.put(Species.SKELETON, Arrays.asList(
                 new LootEntry(ItemType.BONE, SKELETON_BONE_MIN, SKELETON_BONE_MAX)
         ));
 
-        // Mimic enemy loot
-        enemyLootTables.put(Mimic.class, Arrays.asList(
+        // Mimic loot
+        creatureLootTables.put(Species.MIMIC, Arrays.asList(
                 new LootEntry(ItemType.REFINED_CRYSTALS, MIMIC_CRYSTALS_MIN, MIMIC_CRYSTALS_MAX),
                 new LootEntry(ItemType.POTION_HEALTH, 1, MIMIC_POTION_MAX)
+        ));
+
+        // Animals: raw meat and leather, the only source of both
+        creatureLootTables.put(Species.RABBIT, Arrays.asList(
+                new LootEntry(ItemType.RAW_MEAT, 1, 1),
+                new LootEntry(ItemType.LEATHER, 0, RABBIT_LEATHER_MAX)
+        ));
+        creatureLootTables.put(Species.BOAR, Arrays.asList(
+                new LootEntry(ItemType.RAW_MEAT, BOAR_MEAT_MIN, BOAR_MEAT_MAX),
+                new LootEntry(ItemType.LEATHER, BOAR_LEATHER_MIN, BOAR_LEATHER_MAX)
+        ));
+        creatureLootTables.put(Species.DUCK, Arrays.asList(
+                new LootEntry(ItemType.RAW_MEAT, 1, 1)
+        ));
+        creatureLootTables.put(Species.FROG, Arrays.asList(
+                new LootEntry(ItemType.RAW_MEAT, 0, FROG_MEAT_MAX)
         ));
     }
 
@@ -151,11 +173,11 @@ public final class LootManager {
      * Generates items from a list of loot entries.
      *
      * @param entries List of loot entries to process
+     * @param random  Source of the quantities
      * @return Generated items with randomized quantities
      */
-    private static List<Item> generateLootItems(List<LootEntry> entries) {
+    private static List<Item> generateLootItems(List<LootEntry> entries, RandomGenerator random) {
         List<Item> lootItems = new ArrayList<>();
-        var random = ThreadLocalRandom.current();
 
         for (LootEntry entry : entries) {
             var quantity = random.nextInt(entry.minQuantity, entry.maxQuantity + 1);
