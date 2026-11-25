@@ -146,9 +146,46 @@ class BoarBehaviourTest {
 
     @Test
     void theWanderAndTheChaseOfABoarDrawFromDifferentSeeds() {
-        assertNotEquals(SpawnSeed.of(HOME, HOME, 0, SpawnSeed.Purpose.WANDER),
-                SpawnSeed.of(HOME, HOME, 0, SpawnSeed.Purpose.CHASE));
-        assertInstanceOf(BoarMovementStrategy.class, new Boar(HOME, HOME, 3).getMovementStrategy());
+        final var movement = (BoarMovementStrategy) new Boar(HOME, HOME, 3).getMovementStrategy();
+
+        assertEquals(SpawnSeed.of(HOME, HOME, 3, SpawnSeed.Purpose.WANDER), movement.wanderSeed());
+        assertEquals(SpawnSeed.of(HOME, HOME, 3, SpawnSeed.Purpose.CHASE), movement.chaseSeed());
+        assertNotEquals(movement.wanderSeed(), movement.chaseSeed());
+    }
+
+    @Test
+    void aBoarHitInTheMiddleOfAWanderStepNextToThePlayerFinishesTheStepOnATileCentre() {
+        final Player player = new Player(SIDE - 1, SIDE - 1);
+        final CreatureOccupancy occupancy = new CreatureOccupancy();
+        final CreatureContext context = new CreatureContext(map, player, occupancy);
+        final Boar boar = new Boar(HOME, HOME);
+        for (int i = 0; i < 60 * ONE_SECOND && boar.reachedPathTarget(); i++) {
+            boar.update(STEP, context);
+        }
+        assertFalse(boar.reachedPathTarget(), "precondition: the boar is between two tiles");
+        final int fromX = boar.getCurrentTileX();
+        final int fromY = boar.getCurrentTileY();
+        final int toX = boar.getTargetTileX();
+        final int toY = boar.getTargetTileY();
+        // A tile next to both the tile the boar left and the one it walks to, so it has nowhere to go once it arrives
+        final boolean diagonal = fromX != toX && fromY != toY;
+        if (diagonal) {
+            player.setPosition(toX, fromY);
+        } else if (fromY == toY) {
+            player.setPosition(fromX, fromY + 1);
+        } else {
+            player.setPosition(fromX + 1, fromY);
+        }
+
+        boar.takeDamage(1.0, player);
+        run(boar, context, 2 * ONE_SECOND);
+
+        assertTrue(((BoarMovementStrategy) boar.getMovementStrategy()).isChasing());
+        assertTrue(boar.reachedPathTarget(), "it does not stay between two tiles");
+        assertEquals(toX, boar.getPosX(), 0.0);
+        assertEquals(toY, boar.getPosY(), 0.0);
+        assertSame(boar, occupancy.ownerOf(toX, toY), "it holds the tile it stands on");
+        assertTrue(occupancy.isFreeFor(new Slime(fromX, fromY), fromX, fromY), "it let the tile it left go");
     }
 
     @Test

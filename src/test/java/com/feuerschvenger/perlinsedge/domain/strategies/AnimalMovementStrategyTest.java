@@ -168,7 +168,8 @@ class AnimalMovementStrategyTest {
         for (int i = 0; i < TEN_MINUTES / 10; i++) {
             animal.update(STEP, context);
             assertTrue(species.habitat().accepts(map, animal.getCurrentTileX(), animal.getCurrentTileY()),
-                    species + " stands on " + map.getTile(animal.getCurrentTileX(), animal.getCurrentTileY()).getType());
+                    species + " stands on "
+                            + map.getTile(animal.getCurrentTileX(), animal.getCurrentTileY()).getType());
         }
     }
 
