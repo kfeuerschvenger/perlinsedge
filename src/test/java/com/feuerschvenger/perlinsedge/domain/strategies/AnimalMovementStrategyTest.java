@@ -40,6 +40,10 @@ class AnimalMovementStrategyTest {
     private static final int OPEN_SIDE = 41;
     private static final int HOME = 20;
     private static final int FAR = 0;
+    /** The design numbers of the movement, kept here so the tests do not read them from the class. */
+    private static final int HOME_RADIUS_TILES = 6;
+    private static final int CALM_RADIUS_TILES = 9;
+    private static final double CALM_SECONDS = 3.0;
 
     /** A movement-only animal, so a test picks the strategy and its seed. */
     private static final class TestAnimal extends Animal {
@@ -98,7 +102,7 @@ class AnimalMovementStrategyTest {
         for (int i = 0; i < TEN_MINUTES; i++) {
             rabbit.update(STEP, context);
             farthest = Math.max(farthest, Math.hypot(rabbit.getCurrentTileX() - HOME, rabbit.getCurrentTileY() - HOME));
-            assertTrue(farthest <= AnimalMovementStrategy.HOME_RADIUS_TILES, "strayed to " + farthest);
+            assertTrue(farthest <= HOME_RADIUS_TILES, "strayed to " + farthest);
         }
 
         assertTrue(farthest >= 3, "it wandered away from home: " + farthest);
@@ -280,7 +284,7 @@ class AnimalMovementStrategyTest {
         assertTrue(movement.isFleeing(), "precondition: it runs");
 
         player.setPosition(0, 0);
-        final int justBefore = (int) (AnimalMovementStrategy.CALM_SECONDS / STEP) - 2;
+        final int justBefore = (int) (CALM_SECONDS / STEP) - 2;
         for (int i = 0; i < justBefore; i++) {
             rabbit.update(STEP, context);
         }
@@ -303,7 +307,7 @@ class AnimalMovementStrategyTest {
         for (int i = 0; i < twoSeconds; i++) {
             rabbit.update(STEP, context);
         }
-        player.setPosition(rabbit.getCurrentTileX() - (int) AnimalMovementStrategy.CALM_RADIUS_TILES,
+        player.setPosition(rabbit.getCurrentTileX() - CALM_RADIUS_TILES,
                 rabbit.getCurrentTileY());
 
         for (int i = 0; i < twoSeconds; i++) {
@@ -411,6 +415,26 @@ class AnimalMovementStrategyTest {
         assertEquals(0, rabbit.getPosX(), 0.0);
         assertEquals(0, rabbit.getPosY(), 0.0);
         assertTrue(((AnimalMovementStrategy) rabbit.getMovementStrategy()).isFleeing());
+    }
+
+    @Test
+    void aCorneredAnimalRunsAgainAsSoonAsAFlightStepOpensUp() {
+        final TileMap map = TerrainGrid.filled(10, 10, TileType.GRASS);
+        final Player player = new Player(1, 1);
+        final Creature rabbit = new TestAnimal(Species.RABBIT, 0, 0,
+                new AnimalMovementStrategy(Species.RABBIT, 0, 0, 1L));
+        final CreatureContext context = context(map, player);
+        for (int i = 0; i < 2 * ONE_SECOND; i++) {
+            rabbit.update(STEP, context);
+        }
+        assertEquals(0, rabbit.getPosY(), 0.0, "precondition: cornered");
+
+        player.setPosition(1, 0);
+        for (int i = 0; i < ONE_SECOND; i++) {
+            rabbit.update(STEP, context);
+        }
+
+        assertTrue(rabbit.getPosY() >= 1, "it ran from the player once a step opened: " + rabbit.getPosY());
     }
 
     @Test

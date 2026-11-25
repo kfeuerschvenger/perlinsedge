@@ -25,7 +25,7 @@ import java.util.Random;
  * handful of tile reads and allocates nothing. A step goes only to a tile of the habitat of the species that no other
  * creature holds and that is not the player's, and a diagonal step cuts no corner, as in the pathfinder: both tiles
  * it passes between belong to the habitat too. A wander step also keeps the animal near home: it goes to a tile within
- * {@link #HOME_RADIUS_TILES} of the home tile, or to one closer to home than the tile it leaves. A fleeing animal takes
+ * the home radius of the home tile, or to one closer to home than the tile it leaves. A fleeing animal takes
  * the tile its habitat prefers for a flight, such as water for a duck, and otherwise the farthest one; one that has no
  * neighbour farther from the player than its own tile is cornered and stays where it is.</p>
  *
@@ -36,16 +36,16 @@ import java.util.Random;
  */
 public class AnimalMovementStrategy implements CreatureMovementStrategy {
     /** The player must stay beyond this distance, in tiles, for the calm time before a fleeing animal calms down. */
-    public static final double CALM_RADIUS_TILES = 9.0;
+    private static final double CALM_RADIUS_TILES = 9.0;
     /** How long the player must stay beyond the calm radius, in seconds. */
-    public static final double CALM_SECONDS = 3.0;
+    private static final double CALM_SECONDS = 3.0;
     /** How far a wander step may take an animal from its home tile, in tiles. */
-    public static final int HOME_RADIUS_TILES = 6;
+    private static final int HOME_RADIUS_TILES = 6;
     private static final double IDLE_MIN_SECONDS = 1.5;
     private static final double IDLE_MAX_SECONDS = 4.0;
     private static final int NO_DIRECTION = -1;
-    /** The flee directions already tried, none at the start. */
-    private static final int NONE_EXCLUDED = 0;
+    /** How long a cornered animal waits before it looks for a flight step again, in seconds. */
+    private static final double CORNERED_RETRY_SECONDS = 0.25;
     /** The eight neighbours, the four straight ones first. */
     private static final int[] DX = {0, 1, 0, -1, 1, -1, 1, -1};
     private static final int[] DY = {1, 0, -1, 0, 1, 1, -1, -1};
@@ -63,6 +63,8 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     private State state = State.IDLE;
     private double idleSeconds;
     private double calmSeconds;
+    /** Time left before a cornered animal looks for a flight step again. */
+    private double corneredSeconds;
     /** The direction of the last step, which a flight keeps when two neighbours are equally far from the player. */
     private int lastDirection = NO_DIRECTION;
 
@@ -111,6 +113,7 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     void advance(Creature self, double deltaTime, CreatureContext context) {
         updateMood(self, deltaTime, context.player());
         idleSeconds = Math.max(0, idleSeconds - deltaTime);
+        corneredSeconds = Math.max(0, corneredSeconds - deltaTime);
         var remaining = pace() * deltaTime;
         while (remaining > 0) {
             if (self.reachedPathTarget() && !startNextStep(self, context)) {
@@ -198,32 +201,31 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     /**
      * Starts a step to the neighbour the animal wants most, among those farther from the player than its own tile. A
-     * tile its habitat prefers for a flight comes first, then the farthest one. When the best neighbour cannot be
-     * reserved the next best is tried.
+     * tile its habitat prefers for a flight comes first, then the farthest one. The neighbour was found free, so the
+     * reservation of its tile cannot fail. A cornered animal waits {@link #CORNERED_RETRY_SECONDS} before it looks
+     * again, so it does not search its neighbours on every update.
      *
      * @return false when the animal is cornered and stays put
      */
     private boolean startFleeStep(Creature self, CreatureContext context) {
-        var excluded = NONE_EXCLUDED;
-        var direction = bestFleeDirection(self, context, excluded);
-        while (direction != NO_DIRECTION) {
-            if (reserveStep(self, context, direction)) {
-                return true;
-            }
-            excluded |= 1 << direction;
-            direction = bestFleeDirection(self, context, excluded);
+        if (corneredSeconds > 0) {
+            return false;
         }
-        return false;
+        final var direction = bestFleeDirection(self, context);
+        if (direction == NO_DIRECTION) {
+            corneredSeconds = CORNERED_RETRY_SECONDS;
+            return false;
+        }
+        return reserveStep(self, context, direction);
     }
 
     /**
      * Picks the direction of a flight step: among the open neighbours farther from the player than the animal's own
      * tile, the one of the highest habitat preference and then the farthest, keeping the last direction on a tie.
      *
-     * @param excluded the directions already tried, as a bit mask
      * @return the direction, or {@link #NO_DIRECTION} when there is none
      */
-    private int bestFleeDirection(Creature self, CreatureContext context, int excluded) {
+    private int bestFleeDirection(Creature self, CreatureContext context) {
         final var player = context.player();
         final var map = context.map();
         final var fromX = self.getCurrentTileX();
@@ -234,7 +236,7 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
         var bestPreference = Integer.MIN_VALUE;
         var bestScore = ownScore;
         for (var direction = 0; direction < DX.length; direction++) {
-            if ((excluded & (1 << direction)) != 0 || !canStep(self, context, stranded, fromX, fromY, direction)) {
+            if (!canStep(self, context, stranded, fromX, fromY, direction)) {
                 continue;
             }
             final var toX = fromX + DX[direction];
