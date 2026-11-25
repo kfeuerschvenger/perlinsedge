@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingFactory;
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.world.model.Resource;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -118,5 +121,40 @@ class HabitatTest {
         map.getTile(1, 1).setWorldResource(new Resource(ResourceType.TREE, 1));
 
         assertFalse(habitat.accepts(map, 1, 1), "a tree stands there");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Habitat.class)
+    void noHabitatAcceptsATileWithABridgeOnIt(Habitat habitat) {
+        final TileMap map = TerrainGrid.of("ggg", "sss", "ggg");
+        final var water = map.getTile(1, 1);
+        water.setFloor(BuildingFactory.create(BuildingType.BRIDGE, 1, 1));
+        assertTrue(water.isWalkable(), "precondition: the bridge makes the water walkable");
+
+        assertFalse(habitat.accepts(map, 1, 1), "animals do not use bridges");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Habitat.class)
+    void noHabitatAcceptsALandTileWithABridgeOrABuildingOnIt(Habitat habitat) {
+        final TileMap map = TerrainGrid.of("sgs", "sgs", "sgs");
+        assertTrue(habitat.accepts(map, 1, 1), "precondition: the tile is open to every habitat");
+
+        map.getTile(1, 1).setFloor(BuildingFactory.create(BuildingType.BRIDGE, 1, 1));
+
+        assertFalse(habitat.accepts(map, 1, 1), "a floor lies there");
+    }
+
+    @Test
+    void onlyTheWatersideRunsToWaterAndOnlyOnAWaterTile() {
+        final TileMap map = TerrainGrid.of("gsg");
+
+        assertEquals(Habitat.PREFERRED_FLEE_TILE, Habitat.WATERSIDE.fleePreference(map, 1, 0));
+        assertEquals(Habitat.NO_FLEE_PREFERENCE, Habitat.WATERSIDE.fleePreference(map, 0, 0));
+        for (Habitat habitat : Habitat.values()) {
+            if (habitat != Habitat.WATERSIDE) {
+                assertEquals(Habitat.NO_FLEE_PREFERENCE, habitat.fleePreference(map, 1, 0), habitat.name());
+            }
+        }
     }
 }

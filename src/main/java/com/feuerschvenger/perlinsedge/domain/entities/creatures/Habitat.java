@@ -14,28 +14,54 @@ import java.util.function.Predicate;
  * creature stands inside a tree or a wall. Asking a habitat reads the map and allocates nothing.
  */
 public enum Habitat {
-    /** Every tile the player can walk on: the monsters, which do not care about the terrain. */
+    /** Every free tile the player can walk on, a bridge excepted: the monsters, which do not care about the terrain. */
     ANYWHERE {
+        /**
+         * Accepts a free, walkable tile.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return true when the tile is walkable and holds no resource, building or floor
+         */
         @Override
         public boolean accepts(TileMap map, int x, int y) {
-            final Tile tile = map.getTile(x, y);
-            return tile != null && tile.isWalkable();
+            final var tile = map.getTile(x, y);
+            return tile != null && !isBlocked(tile) && tile.isWalkable();
         }
     },
     /** Walkable land except the beach and the ice: the rabbit. */
     OPEN_LAND {
+        /**
+         * Accepts a free, walkable tile that is not beach or ice.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return true when the tile belongs to open land
+         */
         @Override
         public boolean accepts(TileMap map, int x, int y) {
-            final Tile tile = map.getTile(x, y);
-            return tile != null && tile.isWalkable() && !OPEN_LAND_EXCLUDED.contains(tile.getType());
+            final var tile = map.getTile(x, y);
+            return tile != null && !isBlocked(tile) && tile.isWalkable()
+                    && !OPEN_LAND_EXCLUDED.contains(tile.getType());
         }
     },
     /** Ground with grass, trees, snow, swamp or stone under it: the boar. */
     WOODLAND {
+        /**
+         * Accepts a free, walkable tile of a woodland terrain.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return true when the tile belongs to the woodland
+         */
         @Override
         public boolean accepts(TileMap map, int x, int y) {
-            final Tile tile = map.getTile(x, y);
-            return tile != null && tile.isWalkable() && WOODLAND_TERRAIN.contains(tile.getType());
+            final var tile = map.getTile(x, y);
+            return tile != null && !isBlocked(tile) && tile.isWalkable()
+                    && WOODLAND_TERRAIN.contains(tile.getType());
         }
     },
     /**
@@ -43,9 +69,17 @@ public enum Habitat {
      * water: the duck, which swims where the player cannot follow on foot.
      */
     WATERSIDE {
+        /**
+         * Accepts water near land and land that touches water, when nothing stands on the tile.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return true when the tile belongs to the waterside
+         */
         @Override
         public boolean accepts(TileMap map, int x, int y) {
-            final Tile tile = map.getTile(x, y);
+            final var tile = map.getTile(x, y);
             if (tile == null || isBlocked(tile)) {
                 return false;
             }
@@ -55,18 +89,40 @@ public enum Habitat {
             return tile.getType().isLand() && tile.isWalkable()
                     && anyWithin(map, x, y, ADJACENT_TILES, TileType::isWater);
         }
+
+        /**
+         * A duck flees onto the water, where the player cannot follow on foot.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return {@link #PREFERRED_FLEE_TILE} for a water tile, {@link #NO_FLEE_PREFERENCE} for land
+         */
+        @Override
+        public int fleePreference(TileMap map, int x, int y) {
+            final var tile = map.getTile(x, y);
+            return tile != null && tile.getType().isWater() ? PREFERRED_FLEE_TILE : NO_FLEE_PREFERENCE;
+        }
     },
     /**
      * Swamp, and land and shallow water within one tile of water: the frog, which is always near water.
      */
     WETLAND {
+        /**
+         * Accepts swamp, and land and shallow water next to water, when nothing stands on the tile.
+         *
+         * @param map the map to read
+         * @param x   tile column
+         * @param y   tile row
+         * @return true when the tile belongs to the wetland
+         */
         @Override
         public boolean accepts(TileMap map, int x, int y) {
-            final Tile tile = map.getTile(x, y);
+            final var tile = map.getTile(x, y);
             if (tile == null || isBlocked(tile)) {
                 return false;
             }
-            final TileType type = tile.getType();
+            final var type = tile.getType();
             if (type == TileType.SWAMP) {
                 return true;
             }
@@ -75,6 +131,10 @@ public enum Habitat {
         }
     };
 
+    /** The flee preference of a tile the species has no wish for. */
+    public static final int NO_FLEE_PREFERENCE = 0;
+    /** The flee preference of a tile the species runs to before any other. */
+    public static final int PREFERRED_FLEE_TILE = 1;
     /** The reach of a square that holds the tile and the eight around it. */
     private static final int ADJACENT_TILES = 1;
     /** How far from land a duck still swims, in tiles. */
@@ -96,13 +156,26 @@ public enum Habitat {
     public abstract boolean accepts(TileMap map, int x, int y);
 
     /**
-     * Tells whether a resource or a solid building takes the tile, which no habitat accepts.
+     * Tells how much a fleeing creature of this habitat wants a tile: it picks the tiles of the highest preference
+     * first and, among those, the one farthest from the threat. No habitat prefers a tile by default.
+     *
+     * @param map the map to read
+     * @param x   tile column
+     * @param y   tile row
+     * @return {@link #NO_FLEE_PREFERENCE}, or {@link #PREFERRED_FLEE_TILE} for a tile worth running to
+     */
+    public int fleePreference(TileMap map, int x, int y) {
+        return NO_FLEE_PREFERENCE;
+    }
+
+    /**
+     * Tells whether a resource, a building or a floor takes the tile, which no habitat accepts.
      *
      * @param tile the tile to look at
      * @return true when something stands on the tile that a creature cannot share
      */
     private static boolean isBlocked(Tile tile) {
-        return tile.hasResource() || (tile.hasBuilding() && tile.getBuilding().isSolid());
+        return tile.hasResource() || tile.hasBuilding() || tile.hasFloor();
     }
 
     /**
@@ -119,7 +192,7 @@ public enum Habitat {
     private static boolean anyWithin(TileMap map, int x, int y, int radius, Predicate<TileType> kind) {
         for (int ty = y - radius; ty <= y + radius; ty++) {
             for (int tx = x - radius; tx <= x + radius; tx++) {
-                final Tile tile = map.getTile(tx, ty);
+                final var tile = map.getTile(tx, ty);
                 if (tile != null && kind.test(tile.getType())) {
                     return true;
                 }
