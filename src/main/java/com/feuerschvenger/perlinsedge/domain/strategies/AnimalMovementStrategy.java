@@ -7,6 +7,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Habitat;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Speeds;
+import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 
 import java.util.Random;
 
@@ -15,28 +16,34 @@ import java.util.Random;
  * the numbers and the mask, so one class serves rabbit, boar, duck and frog.
  *
  * <p>An animal is in one of three states. Idle, it waits a random time. Wandering, it walks one step to a random
- * neighbour tile, and then rests again. Fleeing, it walks tile after tile, each time to the neighbour that is farthest
- * from the player, until the player has stayed beyond the calm radius for the calm time. A passive animal starts to
- * flee when the player comes within the flee radius of its species or when it is hurt; a species with no flee radius
- * never flees.</p>
+ * neighbour tile, and then rests again. Fleeing, it walks tile after tile, each time to the neighbour it wants most,
+ * which is the farthest from the player unless its habitat prefers another, until the player has stayed beyond the
+ * calm radius for the calm time. An animal whose temperament flees starts to flee when the player comes within the
+ * flee radius of its species or when it is hurt; any other animal never flees.</p>
  *
  * <p>Every step is local: the animal looks at its eight neighbours and never searches a path, so an update costs a
  * handful of tile reads and allocates nothing. A step goes only to a tile of the habitat of the species that no other
  * creature holds and that is not the player's, and a diagonal step cuts no corner, as in the pathfinder: both tiles
  * it passes between belong to the habitat too. A wander step also keeps the animal near home: it goes to a tile within
- * {@link #HOME_RADIUS_TILES} of the home tile, or to one closer to home than the tile it leaves. A fleeing animal that
- * has no neighbour farther from the player than its own tile is cornered and stays where it is.</p>
+ * {@link #HOME_RADIUS_TILES} of the home tile, or to one closer to home than the tile it leaves. A fleeing animal takes
+ * the tile its habitat prefers for a flight, such as water for a duck, and otherwise the farthest one; one that has no
+ * neighbour farther from the player than its own tile is cornered and stays where it is.</p>
+ *
+ * <p>An animal that stands outside its habitat, such as a boar that ended a chase on sand, may step on any open
+ * walkable tile: it wanders back into the habitat or closer to home, and flees over open ground until it is back.</p>
  */
 public class AnimalMovementStrategy implements CreatureMovementStrategy {
     /** The player must stay beyond this distance, in tiles, for the calm time before a fleeing animal calms down. */
-    static final double CALM_RADIUS_TILES = 9.0;
+    public static final double CALM_RADIUS_TILES = 9.0;
     /** How long the player must stay beyond the calm radius, in seconds. */
-    static final double CALM_SECONDS = 3.0;
+    public static final double CALM_SECONDS = 3.0;
     /** How far a wander step may take an animal from its home tile, in tiles. */
-    static final int HOME_RADIUS_TILES = 6;
+    public static final int HOME_RADIUS_TILES = 6;
     private static final double IDLE_MIN_SECONDS = 1.5;
     private static final double IDLE_MAX_SECONDS = 4.0;
     private static final int NO_DIRECTION = -1;
+    /** The flee directions already tried, none at the start. */
+    private static final int NONE_EXCLUDED = 0;
     /** The eight neighbours, the four straight ones first. */
     private static final int[] DX = {0, 1, 0, -1, 1, -1, 1, -1};
     private static final int[] DY = {1, 0, -1, 0, 1, 1, -1, -1};
@@ -46,6 +53,7 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     private final Habitat habitat;
     private final Speeds speeds;
+    private final boolean fleesFromPlayer;
     private final double fleeRadiusTiles;
     private final int homeX;
     private final int homeY;
@@ -59,15 +67,17 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     /**
      * Creates the movement of an animal that rests at its home tile.
      *
-     * @param species the species, which gives the habitat, the paces and the flee radius
+     * @param species the species, which gives the temperament, the habitat, the paces and the flee radius
      * @param homeX   tile column the animal keeps near, normally the one it spawned on
      * @param homeY   tile row the animal keeps near
-     * @param seed    seed of every random choice of the animal, such as {@link SpawnSeed#of(int, int)}, so the same
-     *                seed always gives the same walk
+     * @param seed    seed of every random choice of the animal, such as
+     *                {@link SpawnSeed#of(int, int, int, SpawnSeed.Purpose)}, so the same seed always gives
+     *                the same walk
      */
     public AnimalMovementStrategy(Species species, int homeX, int homeY, long seed) {
         this.habitat = species.habitat();
         this.speeds = species.speeds();
+        this.fleesFromPlayer = species.temperament().fleesFromPlayer();
         this.fleeRadiusTiles = species.fleeRadiusTiles();
         this.homeX = homeX;
         this.homeY = homeY;
@@ -99,7 +109,7 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     void advance(Creature self, double deltaTime, CreatureContext context) {
         updateMood(self, deltaTime, context.player());
         idleSeconds = Math.max(0, idleSeconds - deltaTime);
-        double remaining = pace() * deltaTime;
+        var remaining = pace() * deltaTime;
         while (remaining > 0) {
             if (self.reachedPathTarget() && !startNextStep(self, context)) {
                 return;
@@ -116,7 +126,7 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
      */
     @Override
     public void onHurt(Creature self, Entity source) {
-        if (fleeRadiusTiles > 0) {
+        if (fleesFromPlayer) {
             startFleeing();
         }
     }
@@ -133,10 +143,10 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     /** Starts a flight, or calms the animal down once the player has stayed far away for the calm time. */
     private void updateMood(Creature self, double deltaTime, Player player) {
-        final double distance = Math.hypot((double) player.getCurrentTileX() - self.getCurrentTileX(),
+        final var distance = Math.hypot((double) player.getCurrentTileX() - self.getCurrentTileX(),
                 (double) player.getCurrentTileY() - self.getCurrentTileY());
         if (state != State.FLEE) {
-            if (fleeRadiusTiles > 0 && !player.isDead() && distance <= fleeRadiusTiles) {
+            if (fleesFromPlayer && !player.isDead() && distance <= fleeRadiusTiles) {
                 startFleeing();
             }
             return;
@@ -185,45 +195,84 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * Starts a step to the neighbour farthest from the player, when one is farther than the tile the animal is on.
+     * Starts a step to the neighbour the animal wants most, among those farther from the player than its own tile. A
+     * tile its habitat prefers for a flight comes first, then the farthest one. When the best neighbour cannot be
+     * reserved the next best is tried.
      *
      * @return false when the animal is cornered and stays put
      */
     private boolean startFleeStep(Creature self, CreatureContext context) {
-        final Player player = context.player();
-        final int fromX = self.getCurrentTileX();
-        final int fromY = self.getCurrentTileY();
-        int bestDirection = NO_DIRECTION;
-        long bestScore = squaredDistance(fromX, fromY, player.getCurrentTileX(), player.getCurrentTileY());
-        for (int direction = 0; direction < DX.length; direction++) {
-            if (!canStep(self, context, fromX, fromY, direction)) {
+        var excluded = NONE_EXCLUDED;
+        var direction = bestFleeDirection(self, context, excluded);
+        while (direction != NO_DIRECTION) {
+            if (reserveStep(self, context, direction)) {
+                return true;
+            }
+            excluded |= 1 << direction;
+            direction = bestFleeDirection(self, context, excluded);
+        }
+        return false;
+    }
+
+    /**
+     * Picks the direction of a flight step: among the open neighbours farther from the player than the animal's own
+     * tile, the one of the highest habitat preference and then the farthest, keeping the last direction on a tie.
+     *
+     * @param excluded the directions already tried, as a bit mask
+     * @return the direction, or {@link #NO_DIRECTION} when there is none
+     */
+    private int bestFleeDirection(Creature self, CreatureContext context, int excluded) {
+        final var player = context.player();
+        final var map = context.map();
+        final var fromX = self.getCurrentTileX();
+        final var fromY = self.getCurrentTileY();
+        final var allowed = habitatForStepFrom(map, fromX, fromY);
+        final var ownScore = squaredDistance(fromX, fromY, player.getCurrentTileX(), player.getCurrentTileY());
+        var bestDirection = NO_DIRECTION;
+        var bestPreference = Integer.MIN_VALUE;
+        var bestScore = ownScore;
+        for (var direction = 0; direction < DX.length; direction++) {
+            if ((excluded & (1 << direction)) != 0 || !canStep(self, context, allowed, fromX, fromY, direction)) {
                 continue;
             }
-            final long score = squaredDistance(fromX + DX[direction], fromY + DY[direction],
-                    player.getCurrentTileX(), player.getCurrentTileY());
-            final boolean keepsDirectionOnATie = score == bestScore && direction == lastDirection
-                    && bestDirection != NO_DIRECTION;
-            if (score > bestScore || keepsDirectionOnATie) {
-                bestScore = score;
+            final var toX = fromX + DX[direction];
+            final var toY = fromY + DY[direction];
+            final var score = squaredDistance(toX, toY, player.getCurrentTileX(), player.getCurrentTileY());
+            final var preference = habitat.fleePreference(map, toX, toY);
+            if (score > ownScore && isBetterFlight(preference, score, direction, bestPreference, bestScore)) {
                 bestDirection = direction;
+                bestPreference = preference;
+                bestScore = score;
             }
         }
-        return bestDirection != NO_DIRECTION && reserveStep(self, context, bestDirection);
+        return bestDirection;
+    }
+
+    /** True when a flight step beats the best one so far: a higher preference, or the same one and farther. */
+    private boolean isBetterFlight(int preference, long score, int direction, int bestPreference, long bestScore) {
+        if (preference != bestPreference) {
+            return preference > bestPreference;
+        }
+        return score > bestScore || (score == bestScore && direction == lastDirection);
     }
 
     /**
      * Starts a step to a random neighbour that keeps the animal near home, and schedules the next wander when there is
-     * none.
+     * none. An animal that stands outside its habitat takes any open step that goes into the habitat or closer to
+     * home, so it walks back.
      *
      * @return true when a step was started
      */
     private boolean startWanderStep(Creature self, CreatureContext context) {
-        final int fromX = self.getCurrentTileX();
-        final int fromY = self.getCurrentTileY();
-        int chosen = NO_DIRECTION;
-        int candidates = 0;
-        for (int direction = 0; direction < DX.length; direction++) {
-            if (canStep(self, context, fromX, fromY, direction) && staysNearHome(fromX, fromY, direction)) {
+        final var map = context.map();
+        final var fromX = self.getCurrentTileX();
+        final var fromY = self.getCurrentTileY();
+        final var allowed = habitatForStepFrom(map, fromX, fromY);
+        var chosen = NO_DIRECTION;
+        var candidates = 0;
+        for (var direction = 0; direction < DX.length; direction++) {
+            if (canStep(self, context, allowed, fromX, fromY, direction)
+                    && isWantedWanderStep(map, allowed != habitat, fromX, fromY, direction)) {
                 candidates++;
                 if (random.nextInt(candidates) == 0) {
                     chosen = direction;
@@ -238,10 +287,28 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
         return false;
     }
 
+    /**
+     * Tells whether a wander step is wanted: it keeps the animal near home, or, for a stranded animal that stands
+     * outside its habitat, it goes into the habitat or closer to home.
+     */
+    private boolean isWantedWanderStep(TileMap map, boolean stranded, int fromX, int fromY, int direction) {
+        final var toX = fromX + DX[direction];
+        final var toY = fromY + DY[direction];
+        if (!stranded) {
+            return staysNearHome(fromX, fromY, toX, toY);
+        }
+        return habitat.accepts(map, toX, toY) || isCloserToHome(fromX, fromY, toX, toY);
+    }
+
+    /** The habitat a step must end in: the own one, or any open tile for an animal that stands outside it. */
+    private Habitat habitatForStepFrom(TileMap map, int x, int y) {
+        return habitat.accepts(map, x, y) ? habitat : Habitat.ANYWHERE;
+    }
+
     /** Reserves the tile of a step and aims the animal at it. */
     private boolean reserveStep(Creature self, CreatureContext context, int direction) {
-        final int toX = self.getCurrentTileX() + DX[direction];
-        final int toY = self.getCurrentTileY() + DY[direction];
+        final var toX = self.getCurrentTileX() + DX[direction];
+        final var toY = self.getCurrentTileY() + DY[direction];
         if (!context.occupancy().tryReserve(self, toX, toY)) {
             return false;
         }
@@ -252,26 +319,31 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * Tells whether a step to a neighbour is open: the tile belongs to the habitat, is held by no other creature and
-     * is not the player's, and a diagonal step cuts no corner.
+     * Tells whether a step to a neighbour is open: the tile belongs to the habitat that applies, is held by no other
+     * creature and is not the player's, and a diagonal step cuts no corner.
      */
-    private boolean canStep(Creature self, CreatureContext context, int fromX, int fromY, int direction) {
-        final int toX = fromX + DX[direction];
-        final int toY = fromY + DY[direction];
+    private boolean canStep(Creature self, CreatureContext context, Habitat allowed, int fromX, int fromY,
+                            int direction) {
+        final var toX = fromX + DX[direction];
+        final var toY = fromY + DY[direction];
         final var map = context.map();
-        if (!habitat.accepts(map, toX, toY) || !context.occupancy().isFreeFor(self, toX, toY)
+        if (!allowed.accepts(map, toX, toY) || !context.occupancy().isFreeFor(self, toX, toY)
                 || isPlayerTile(context.player(), toX, toY)) {
             return false;
         }
-        final boolean diagonal = DX[direction] != 0 && DY[direction] != 0;
-        return !diagonal || (habitat.accepts(map, toX, fromY) && habitat.accepts(map, fromX, toY));
+        final var diagonal = DX[direction] != 0 && DY[direction] != 0;
+        return !diagonal || (allowed.accepts(map, toX, fromY) && allowed.accepts(map, fromX, toY));
     }
 
     /** True when a step ends within the home radius, or closer to home than the tile it starts from. */
-    private boolean staysNearHome(int fromX, int fromY, int direction) {
-        final long after = squaredDistance(fromX + DX[direction], fromY + DY[direction], homeX, homeY);
-        return after <= (long) HOME_RADIUS_TILES * HOME_RADIUS_TILES
-                || after < squaredDistance(fromX, fromY, homeX, homeY);
+    private boolean staysNearHome(int fromX, int fromY, int toX, int toY) {
+        final var after = squaredDistance(toX, toY, homeX, homeY);
+        return after <= (long) HOME_RADIUS_TILES * HOME_RADIUS_TILES || isCloserToHome(fromX, fromY, toX, toY);
+    }
+
+    /** True when a step ends closer to home than the tile it starts from. */
+    private boolean isCloserToHome(int fromX, int fromY, int toX, int toY) {
+        return squaredDistance(toX, toY, homeX, homeY) < squaredDistance(fromX, fromY, homeX, homeY);
     }
 
     /**
@@ -280,9 +352,9 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
      * @return the distance still left to walk after this step
      */
     private static double walk(Creature self, double remaining) {
-        final double dx = self.getTargetTileX() - self.getPosX();
-        final double dy = self.getTargetTileY() - self.getPosY();
-        final double distance = Math.hypot(dx, dy);
+        final var dx = self.getTargetTileX() - self.getPosX();
+        final var dy = self.getTargetTileY() - self.getPosY();
+        final var distance = Math.hypot(dx, dy);
         if (distance <= remaining) {
             self.setPosX(self.getTargetTileX());
             self.setPosY(self.getTargetTileY());
@@ -303,8 +375,8 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     /** @return the squared distance between two tiles, which orders distances without a square root */
     private static long squaredDistance(int x0, int y0, int x1, int y1) {
-        final long dx = (long) x1 - x0;
-        final long dy = (long) y1 - y0;
+        final var dx = (long) x1 - x0;
+        final var dy = (long) y1 - y0;
         return dx * dx + dy * dy;
     }
 }

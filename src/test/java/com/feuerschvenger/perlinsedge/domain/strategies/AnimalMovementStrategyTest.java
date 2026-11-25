@@ -318,10 +318,11 @@ class AnimalMovementStrategyTest {
         final Creature rabbit = new Rabbit(HOME, HOME);
         final AnimalMovementStrategy rabbitMovement = (AnimalMovementStrategy) rabbit.getMovementStrategy();
         final AnimalMovementStrategy boarMovement = new AnimalMovementStrategy(Species.BOAR, HOME, HOME, 1L);
+        final Creature boar = new TestAnimal(Species.BOAR, HOME, HOME, boarMovement);
 
         rabbit.takeDamage(1.0, player);
-        boarMovement.onHurt(rabbit, player);
-        boarMovement.updateMovement(rabbit, STEP, context);
+        boar.takeDamage(1.0, player);
+        boar.update(STEP, context);
 
         assertTrue(rabbitMovement.isFleeing());
         assertFalse(boarMovement.isFleeing());
@@ -459,6 +460,107 @@ class AnimalMovementStrategyTest {
         assertTrue(duckOnWater, "the duck swam");
         assertTrue(duck.getCurrentTileX() >= 6, "the duck crossed to the far bank: " + duck.getCurrentTileX());
         assertTrue(rabbitFarthestX <= 3, "the rabbit stopped at the water: " + rabbitFarthestX);
+    }
+
+    @Test
+    void aDuckOnTheShoreTakesTheWaterEvenWhenALandTileIsFartherFromThePlayer() {
+        final TileMap map = TerrainGrid.of(
+                "ggggggg",
+                "ggggggg",
+                "gggggsg",
+                "ggggggg",
+                "ggggggg");
+        final Player player = new Player(4, 0);
+        final Creature duck = new Duck(4, 2);
+        assertTrue(Habitat.WATERSIDE.accepts(map, 5, 3), "precondition: the farther land tile is open to the duck");
+        assertTrue(Habitat.WATERSIDE.accepts(map, 5, 2), "precondition: the water tile is open to the duck");
+
+        duck.update(STEP, context(map, player));
+
+        assertEquals(5, duck.getTargetTileX(), "it steps to the water, not to the farther land");
+        assertEquals(2, duck.getTargetTileY());
+    }
+
+    @Test
+    void aRabbitOnTheSameShoreTakesTheFarthestTileWhateverItIs() {
+        final TileMap map = TerrainGrid.of(
+                "ggggggg",
+                "ggggggg",
+                "gggggsg",
+                "ggggggg",
+                "ggggggg");
+        final Creature rabbit = new TestAnimal(Species.RABBIT, 4, 2,
+                new AnimalMovementStrategy(Species.RABBIT, 4, 2, 1L));
+
+        rabbit.update(STEP, context(map, new Player(4, 0)));
+
+        assertEquals(3, rabbit.getTargetTileY(), "it runs straight away from the player");
+    }
+
+    @Test
+    void aBoarLeftOnASandPatchOutsideItsHabitatWalksBackIntoTheWoodland() {
+        final TileMap map = grass();
+        for (int x = HOME + 2; x <= HOME + 6; x++) {
+            for (int y = HOME - 2; y <= HOME + 2; y++) {
+                map.getTile(x, y).setType(TileType.SAND);
+            }
+        }
+        final Creature boar = new TestAnimal(Species.BOAR, HOME + 4, HOME,
+                new AnimalMovementStrategy(Species.BOAR, HOME, HOME, 1L));
+        final CreatureContext context = context(map, new Player(FAR, FAR));
+        assertFalse(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()),
+                "precondition: it stands on sand");
+
+        for (int i = 0; i < 60 * ONE_SECOND; i++) {
+            boar.update(STEP, context);
+        }
+
+        assertTrue(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()),
+                "it is back in the woodland at " + boar.getCurrentTileX() + ", " + boar.getCurrentTileY());
+    }
+
+    @Test
+    void aStrandedBoarKeepsWanderingOnceItIsBackInTheWoodland() {
+        final TileMap map = grass();
+        for (int x = HOME + 2; x <= HOME + 6; x++) {
+            for (int y = HOME - 2; y <= HOME + 2; y++) {
+                map.getTile(x, y).setType(TileType.SAND);
+            }
+        }
+        final Creature boar = new TestAnimal(Species.BOAR, HOME + 4, HOME,
+                new AnimalMovementStrategy(Species.BOAR, HOME, HOME, 1L));
+        final CreatureContext context = context(map, new Player(FAR, FAR));
+        final Set<Long> visited = new HashSet<>();
+
+        for (int i = 0; i < TEN_MINUTES; i++) {
+            boar.update(STEP, context);
+            visited.add((long) boar.getCurrentTileX() * OPEN_SIDE + boar.getCurrentTileY());
+        }
+
+        assertTrue(visited.size() >= 10, "it wandered on: " + visited.size());
+        assertTrue(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()));
+    }
+
+    @Test
+    void aRabbitSpawnedOnTheSameTileWithAnotherSpawnIndexWalksAnotherWayAndTheSameIndexRepeatsTheWalk() {
+        final Creature first = new Rabbit(HOME, HOME, 0);
+        final Creature again = new Rabbit(HOME, HOME, 0);
+        final Creature respawn = new Rabbit(HOME, HOME, 1);
+        final CreatureContext firstContext = context(grass(), new Player(FAR, FAR));
+        final CreatureContext againContext = context(grass(), new Player(FAR, FAR));
+        final CreatureContext respawnContext = context(grass(), new Player(FAR, FAR));
+        boolean respawnDiffers = false;
+
+        for (int i = 0; i < TEN_MINUTES / 10; i++) {
+            first.update(STEP, firstContext);
+            again.update(STEP, againContext);
+            respawn.update(STEP, respawnContext);
+            assertEquals(first.getPosX(), again.getPosX(), 0.0);
+            assertEquals(first.getPosY(), again.getPosY(), 0.0);
+            respawnDiffers |= first.getPosX() != respawn.getPosX() || first.getPosY() != respawn.getPosY();
+        }
+
+        assertTrue(respawnDiffers, "a respawn on the same tile does not repeat the walk");
     }
 
     @Test
