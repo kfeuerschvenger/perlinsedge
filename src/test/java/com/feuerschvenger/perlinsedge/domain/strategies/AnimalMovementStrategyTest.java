@@ -3,6 +3,8 @@ package com.feuerschvenger.perlinsedge.domain.strategies;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.animals.Duck;
 import com.feuerschvenger.perlinsedge.domain.entities.animals.Rabbit;
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingFactory;
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Animal;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
@@ -539,6 +541,74 @@ class AnimalMovementStrategyTest {
 
         assertTrue(visited.size() >= 10, "it wandered on: " + visited.size());
         assertTrue(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()));
+    }
+
+    @Test
+    void aBoarOnTheMiddleOfABridgeWalksOffItBackToTheLand() {
+        final TileMap map = TerrainGrid.filled(OPEN_SIDE, OPEN_SIDE, TileType.GRASS);
+        for (int x = HOME + 3; x <= HOME + 5; x++) {
+            for (int y = 0; y < OPEN_SIDE; y++) {
+                map.getTile(x, y).setType(TileType.SHALLOW_WATER);
+            }
+            map.getTile(x, HOME).setFloor(BuildingFactory.create(BuildingType.BRIDGE, x, HOME));
+        }
+        final Creature boar = new TestAnimal(Species.BOAR, HOME + 4, HOME,
+                new AnimalMovementStrategy(Species.BOAR, HOME, HOME, 1L));
+        final CreatureContext context = context(map, new Player(FAR, FAR));
+        assertFalse(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()),
+                "precondition: it stands on the bridge");
+
+        for (int i = 0; i < 60 * ONE_SECOND; i++) {
+            boar.update(STEP, context);
+        }
+
+        assertTrue(Habitat.WOODLAND.accepts(map, boar.getCurrentTileX(), boar.getCurrentTileY()),
+                "it left the bridge for the land at " + boar.getCurrentTileX() + ", " + boar.getCurrentTileY());
+    }
+
+    @Test
+    void aDuckOnAOneTileBridgeOverWaterSwimsBackToTheWater() {
+        final TileMap map = TerrainGrid.filled(OPEN_SIDE, OPEN_SIDE, TileType.GRASS);
+        for (int x = HOME - 1; x <= HOME + 1; x++) {
+            for (int y = HOME - 1; y <= HOME + 1; y++) {
+                map.getTile(x, y).setType(TileType.SHALLOW_WATER);
+            }
+        }
+        map.getTile(HOME, HOME).setFloor(BuildingFactory.create(BuildingType.BRIDGE, HOME, HOME));
+        final Creature duck = new TestAnimal(Species.DUCK, HOME, HOME,
+                new AnimalMovementStrategy(Species.DUCK, HOME, HOME, 1L));
+        final CreatureContext context = context(map, new Player(FAR, FAR));
+
+        for (int i = 0; i < 60 * ONE_SECOND; i++) {
+            duck.update(STEP, context);
+        }
+
+        final var tile = map.getTile(duck.getCurrentTileX(), duck.getCurrentTileY());
+        assertTrue(Habitat.WATERSIDE.accepts(map, duck.getCurrentTileX(), duck.getCurrentTileY()),
+                "it is back on a tile of its habitat");
+        assertFalse(tile.hasFloor(), "it left the bridge");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Species.class, names = {"RABBIT", "BOAR"})
+    void anAnimalInsideAnAreaThatWasFlooredWalksOutOfIt(Species species) {
+        final TileMap map = grass();
+        for (int x = HOME - 1; x <= HOME + 1; x++) {
+            for (int y = HOME - 1; y <= HOME + 1; y++) {
+                map.getTile(x, y).setFloor(BuildingFactory.create(BuildingType.BRIDGE, x, y));
+            }
+        }
+        final Creature animal = new TestAnimal(species, HOME, HOME,
+                new AnimalMovementStrategy(species, HOME, HOME, 1L));
+        final CreatureContext context = context(map, new Player(FAR, FAR));
+
+        for (int i = 0; i < 60 * ONE_SECOND; i++) {
+            animal.update(STEP, context);
+        }
+
+        assertTrue(species.habitat().accepts(map, animal.getCurrentTileX(), animal.getCurrentTileY()),
+                species + " is out of the floored area at " + animal.getCurrentTileX() + ", "
+                        + animal.getCurrentTileY());
     }
 
     @Test

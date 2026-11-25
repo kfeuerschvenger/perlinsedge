@@ -149,12 +149,35 @@ class HabitatTest {
     void onlyTheWatersideRunsToWaterAndOnlyOnAWaterTile() {
         final TileMap map = TerrainGrid.of("gsg");
 
-        assertEquals(Habitat.PREFERRED_FLEE_TILE, Habitat.WATERSIDE.fleePreference(map, 1, 0));
-        assertEquals(Habitat.NO_FLEE_PREFERENCE, Habitat.WATERSIDE.fleePreference(map, 0, 0));
+        final int landPreference = Habitat.WATERSIDE.fleePreference(map, 0, 0);
+
+        assertTrue(Habitat.WATERSIDE.fleePreference(map, 1, 0) > landPreference, "water beats land");
         for (Habitat habitat : Habitat.values()) {
             if (habitat != Habitat.WATERSIDE) {
-                assertEquals(Habitat.NO_FLEE_PREFERENCE, habitat.fleePreference(map, 1, 0), habitat.name());
+                assertEquals(landPreference, habitat.fleePreference(map, 1, 0), habitat.name());
             }
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Habitat.class)
+    void aStrandedCreatureMayStepOnABridgeButNotOnAResourceOrASolidBuilding(Habitat habitat) {
+        final TileMap map = TerrainGrid.of("sgs", "sgs", "sgs", "sss");
+        map.getTile(1, 0).setFloor(BuildingFactory.create(BuildingType.BRIDGE, 1, 0));
+        map.getTile(1, 1).setWorldResource(new Resource(ResourceType.TREE, 1));
+        map.getTile(1, 2).setBuilding(BuildingFactory.create(BuildingType.CHEST, 1, 2));
+
+        assertTrue(habitat.acceptsWhenStranded(map, 1, 0), "a bridge");
+        assertFalse(habitat.acceptsWhenStranded(map, 1, 1), "a tree");
+        assertFalse(habitat.acceptsWhenStranded(map, 1, 2), "a chest");
+        assertFalse(habitat.acceptsWhenStranded(map, -1, 0), "outside the map");
+    }
+
+    @Test
+    void aStrandedCreatureStillAcceptsTheTilesOfItsOwnHabitat() {
+        final TileMap map = TerrainGrid.of("ggg", "gsg", "ggg");
+
+        assertTrue(Habitat.WATERSIDE.acceptsWhenStranded(map, 1, 1), "water the duck swims on");
+        assertFalse(Habitat.ANYWHERE.acceptsWhenStranded(map, 1, 1), "water nobody can walk on");
     }
 }

@@ -96,7 +96,7 @@ public enum Habitat {
          * @param map the map to read
          * @param x   tile column
          * @param y   tile row
-         * @return {@link #PREFERRED_FLEE_TILE} for a water tile, {@link #NO_FLEE_PREFERENCE} for land
+         * @return the higher preference for a water tile, the lower one for land
          */
         @Override
         public int fleePreference(TileMap map, int x, int y) {
@@ -132,9 +132,9 @@ public enum Habitat {
     };
 
     /** The flee preference of a tile the species has no wish for. */
-    public static final int NO_FLEE_PREFERENCE = 0;
+    private static final int NO_FLEE_PREFERENCE = 0;
     /** The flee preference of a tile the species runs to before any other. */
-    public static final int PREFERRED_FLEE_TILE = 1;
+    private static final int PREFERRED_FLEE_TILE = 1;
     /** The reach of a square that holds the tile and the eight around it. */
     private static final int ADJACENT_TILES = 1;
     /** How far from land a duck still swims, in tiles. */
@@ -156,13 +156,31 @@ public enum Habitat {
     public abstract boolean accepts(TileMap map, int x, int y);
 
     /**
+     * Tells whether a creature of this habitat that stands outside it may step on a tile. It may step on any tile of
+     * its own habitat, and on any other tile a creature can walk on, a floor such as a bridge included, but never on a
+     * resource or on a solid building. A tile outside the map is never accepted.
+     *
+     * @param map the map to read
+     * @param x   tile column
+     * @param y   tile row
+     * @return true when a stranded creature may step on the tile
+     */
+    public final boolean acceptsWhenStranded(TileMap map, int x, int y) {
+        if (accepts(map, x, y)) {
+            return true;
+        }
+        final var tile = map.getTile(x, y);
+        return tile != null && tile.isWalkable();
+    }
+
+    /**
      * Tells how much a fleeing creature of this habitat wants a tile: it picks the tiles of the highest preference
      * first and, among those, the one farthest from the threat. No habitat prefers a tile by default.
      *
      * @param map the map to read
      * @param x   tile column
      * @param y   tile row
-     * @return {@link #NO_FLEE_PREFERENCE}, or {@link #PREFERRED_FLEE_TILE} for a tile worth running to
+     * @return 0 for a tile the creature has no wish for, a higher number for a tile worth running to
      */
     public int fleePreference(TileMap map, int x, int y) {
         return NO_FLEE_PREFERENCE;

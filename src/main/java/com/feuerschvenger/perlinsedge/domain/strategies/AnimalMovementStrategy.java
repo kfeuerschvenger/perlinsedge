@@ -29,8 +29,10 @@ import java.util.Random;
  * the tile its habitat prefers for a flight, such as water for a duck, and otherwise the farthest one; one that has no
  * neighbour farther from the player than its own tile is cornered and stays where it is.</p>
  *
- * <p>An animal that stands outside its habitat, such as a boar that ended a chase on sand, may step on any open
- * walkable tile: it wanders back into the habitat or closer to home, and flees over open ground until it is back.</p>
+ * <p>An animal that stands outside its habitat, such as a boar that ended a chase on sand or a duck on a bridge, may
+ * step on any tile of its habitat and on any other tile it can walk on, a bridge or another floor included, but never
+ * on a resource or a solid building: it wanders back into the habitat or closer to home, and flees over open ground
+ * until it is back.</p>
  */
 public class AnimalMovementStrategy implements CreatureMovementStrategy {
     /** The player must stay beyond this distance, in tiles, for the calm time before a fleeing animal calms down. */
@@ -226,13 +228,13 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
         final var map = context.map();
         final var fromX = self.getCurrentTileX();
         final var fromY = self.getCurrentTileY();
-        final var allowed = habitatForStepFrom(map, fromX, fromY);
+        final var stranded = !habitat.accepts(map, fromX, fromY);
         final var ownScore = squaredDistance(fromX, fromY, player.getCurrentTileX(), player.getCurrentTileY());
         var bestDirection = NO_DIRECTION;
         var bestPreference = Integer.MIN_VALUE;
         var bestScore = ownScore;
         for (var direction = 0; direction < DX.length; direction++) {
-            if ((excluded & (1 << direction)) != 0 || !canStep(self, context, allowed, fromX, fromY, direction)) {
+            if ((excluded & (1 << direction)) != 0 || !canStep(self, context, stranded, fromX, fromY, direction)) {
                 continue;
             }
             final var toX = fromX + DX[direction];
@@ -258,8 +260,8 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     /**
      * Starts a step to a random neighbour that keeps the animal near home, and schedules the next wander when there is
-     * none. An animal that stands outside its habitat takes any open step that goes into the habitat or closer to
-     * home, so it walks back.
+     * none. An animal that stands outside its habitat also takes any open step that goes into the habitat, so it
+     * walks back.
      *
      * @return true when a step was started
      */
@@ -267,12 +269,12 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
         final var map = context.map();
         final var fromX = self.getCurrentTileX();
         final var fromY = self.getCurrentTileY();
-        final var allowed = habitatForStepFrom(map, fromX, fromY);
+        final var stranded = !habitat.accepts(map, fromX, fromY);
         var chosen = NO_DIRECTION;
         var candidates = 0;
         for (var direction = 0; direction < DX.length; direction++) {
-            if (canStep(self, context, allowed, fromX, fromY, direction)
-                    && isWantedWanderStep(map, allowed != habitat, fromX, fromY, direction)) {
+            if (canStep(self, context, stranded, fromX, fromY, direction)
+                    && isWantedWanderStep(map, stranded, fromX, fromY, direction)) {
                 candidates++;
                 if (random.nextInt(candidates) == 0) {
                     chosen = direction;
@@ -289,20 +291,20 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
 
     /**
      * Tells whether a wander step is wanted: it keeps the animal near home, or, for a stranded animal that stands
-     * outside its habitat, it goes into the habitat or closer to home.
+     * outside its habitat, it goes into the habitat.
      */
     private boolean isWantedWanderStep(TileMap map, boolean stranded, int fromX, int fromY, int direction) {
         final var toX = fromX + DX[direction];
         final var toY = fromY + DY[direction];
-        if (!stranded) {
-            return staysNearHome(fromX, fromY, toX, toY);
-        }
-        return habitat.accepts(map, toX, toY) || isCloserToHome(fromX, fromY, toX, toY);
+        return staysNearHome(fromX, fromY, toX, toY) || (stranded && habitat.accepts(map, toX, toY));
     }
 
-    /** The habitat a step must end in: the own one, or any open tile for an animal that stands outside it. */
-    private Habitat habitatForStepFrom(TileMap map, int x, int y) {
-        return habitat.accepts(map, x, y) ? habitat : Habitat.ANYWHERE;
+    /**
+     * Tells whether a step may end on a tile: the tile belongs to the habitat, or, for an animal that stands outside
+     * its habitat, it is any tile the animal can walk on, a bridge included.
+     */
+    private boolean acceptsStep(TileMap map, boolean stranded, int x, int y) {
+        return stranded ? habitat.acceptsWhenStranded(map, x, y) : habitat.accepts(map, x, y);
     }
 
     /** Reserves the tile of a step and aims the animal at it. */
@@ -319,20 +321,21 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
     }
 
     /**
-     * Tells whether a step to a neighbour is open: the tile belongs to the habitat that applies, is held by no other
-     * creature and is not the player's, and a diagonal step cuts no corner.
+     * Tells whether a step to a neighbour is open: the tile is one the animal may step on, see
+     * {@link #acceptsStep(TileMap, boolean, int, int)}, is held by no other creature and is not the player's, and a
+     * diagonal step cuts no corner.
      */
-    private boolean canStep(Creature self, CreatureContext context, Habitat allowed, int fromX, int fromY,
+    private boolean canStep(Creature self, CreatureContext context, boolean stranded, int fromX, int fromY,
                             int direction) {
         final var toX = fromX + DX[direction];
         final var toY = fromY + DY[direction];
         final var map = context.map();
-        if (!allowed.accepts(map, toX, toY) || !context.occupancy().isFreeFor(self, toX, toY)
+        if (!acceptsStep(map, stranded, toX, toY) || !context.occupancy().isFreeFor(self, toX, toY)
                 || isPlayerTile(context.player(), toX, toY)) {
             return false;
         }
         final var diagonal = DX[direction] != 0 && DY[direction] != 0;
-        return !diagonal || (allowed.accepts(map, toX, fromY) && allowed.accepts(map, fromX, toY));
+        return !diagonal || (acceptsStep(map, stranded, toX, fromY) && acceptsStep(map, stranded, fromX, toY));
     }
 
     /** True when a step ends within the home radius, or closer to home than the tile it starts from. */
