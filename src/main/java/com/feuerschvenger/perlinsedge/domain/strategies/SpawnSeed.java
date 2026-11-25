@@ -43,8 +43,12 @@ public final class SpawnSeed {
      * @param spawnIndex how many creatures of the kind spawned before this one, 0 for the first
      * @param purpose    what the seed is for
      * @return the seed
+     * @throws IllegalArgumentException when the spawn index is negative
      */
     public static long of(int tileX, int tileY, int spawnIndex, Purpose purpose) {
+        if (spawnIndex < 0) {
+            throw new IllegalArgumentException("spawnIndex must not be negative: " + spawnIndex);
+        }
         final long stream = (long) spawnIndex * PURPOSE_COUNT + purpose.ordinal() + 1;
         return Hashes.scramble(of(tileX, tileY) + Hashes.GOLDEN_GAMMA * stream);
     }
