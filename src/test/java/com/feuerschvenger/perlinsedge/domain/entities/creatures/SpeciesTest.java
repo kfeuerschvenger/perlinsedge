@@ -1,20 +1,27 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Mimic;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Skeleton;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
+import com.feuerschvenger.perlinsedge.domain.strategies.AnimalMovementStrategy;
+import com.feuerschvenger.perlinsedge.domain.strategies.BoarMovementStrategy;
+import com.feuerschvenger.perlinsedge.domain.strategies.NoAttack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The numbers of each species are one table, and the creatures built from it take their health from it. */
 class SpeciesTest {
     private static final double EXACT = 0.0;
+    private static final int FAR = 90;
 
     @ParameterizedTest
     @CsvSource({
@@ -67,6 +74,33 @@ class SpeciesTest {
             final boolean flees = species.fleeRadiusTiles() > 0;
 
             assertEquals(species.temperament() == Temperament.PASSIVE, flees, species.name());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Species.class)
+    void theBehaviourOfEverySpeciesMatchesItsTemperament(Species species) {
+        final Creature creature = CreatureFactory.create(species, 1, 1);
+        final Player player = new Player(FAR, FAR);
+
+        creature.takeDamage(1.0, player);
+
+        switch (species.temperament()) {
+            case HOSTILE -> {
+                assertTrue(creature.isHostile(), species.name());
+                assertEquals(0.0, species.fleeRadiusTiles(), EXACT, species.name());
+            }
+            case PASSIVE -> {
+                final var movement = assertInstanceOf(AnimalMovementStrategy.class, creature.getMovementStrategy());
+                assertTrue(movement.isFleeing(), species + " runs when hurt");
+                assertTrue(species.fleeRadiusTiles() > 0, species + " has a flee radius");
+                assertSame(NoAttack.INSTANCE, creature.getAttackStrategy(), species.name());
+            }
+            case DEFENSIVE -> {
+                final var movement = assertInstanceOf(BoarMovementStrategy.class, creature.getMovementStrategy());
+                assertTrue(movement.isChasing(), species + " fights back when hurt");
+                assertEquals(0.0, species.fleeRadiusTiles(), EXACT, species.name());
+            }
         }
     }
 

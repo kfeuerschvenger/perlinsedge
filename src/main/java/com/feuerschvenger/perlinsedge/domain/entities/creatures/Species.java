@@ -8,20 +8,43 @@ package com.feuerschvenger.perlinsedge.domain.entities.creatures;
  */
 public enum Species {
     /** A hopping slime. */
-    SLIME(Temperament.HOSTILE, Habitat.ANYWHERE, 30.0, Speeds.NONE, Species.NO_FLEE),
+    SLIME(Temperament.HOSTILE, Habitat.ANYWHERE, Species.SLIME_HEALTH, Speeds.NONE, Species.NO_FLEE),
     /** A walking skeleton. */
-    SKELETON(Temperament.HOSTILE, Habitat.ANYWHERE, 30.0, Speeds.NONE, Species.NO_FLEE),
+    SKELETON(Temperament.HOSTILE, Habitat.ANYWHERE, Species.SKELETON_HEALTH, Speeds.NONE, Species.NO_FLEE),
     /** A chest that wakes when the player comes close. */
-    MIMIC(Temperament.HOSTILE, Habitat.ANYWHERE, 50.0, Speeds.NONE, Species.NO_FLEE),
+    MIMIC(Temperament.HOSTILE, Habitat.ANYWHERE, Species.MIMIC_HEALTH, Speeds.NONE, Species.NO_FLEE),
     /** A small, quick animal of open land that runs from the player. */
-    RABBIT(Temperament.PASSIVE, Habitat.OPEN_LAND, 8.0, new Speeds(1.0, 4.5), 5.0),
+    RABBIT(Temperament.PASSIVE, Habitat.OPEN_LAND, Species.RABBIT_HEALTH,
+            new Speeds(Species.RABBIT_WANDER_PACE, Species.RABBIT_RUN_PACE), Species.RABBIT_FLEE_RADIUS),
     /** A heavy animal of the woods that only fights back when it is hurt. */
-    BOAR(Temperament.DEFENSIVE, Habitat.WOODLAND, 40.0, new Speeds(0.8, 3.0), Species.NO_FLEE),
+    BOAR(Temperament.DEFENSIVE, Habitat.WOODLAND, Species.BOAR_HEALTH,
+            new Speeds(Species.BOAR_WANDER_PACE, Species.BOAR_RUN_PACE), Species.NO_FLEE),
     /** A bird of the water and its shores that flees onto the water. */
-    DUCK(Temperament.PASSIVE, Habitat.WATERSIDE, 8.0, new Speeds(0.8, 3.5), 5.0),
+    DUCK(Temperament.PASSIVE, Habitat.WATERSIDE, Species.DUCK_HEALTH,
+            new Speeds(Species.DUCK_WANDER_PACE, Species.DUCK_RUN_PACE), Species.DUCK_FLEE_RADIUS),
     /** A small animal that never leaves the water's edge and runs when the player is very close. */
-    FROG(Temperament.PASSIVE, Habitat.WETLAND, 4.0, new Speeds(0.6, 3.0), 3.0);
+    FROG(Temperament.PASSIVE, Habitat.WETLAND, Species.FROG_HEALTH,
+            new Speeds(Species.FROG_WANDER_PACE, Species.FROG_RUN_PACE), Species.FROG_FLEE_RADIUS);
 
+    // The balance table: health in hit points, paces in tiles per second, flee radius in tiles
+    private static final double SLIME_HEALTH = 30.0;
+    private static final double SKELETON_HEALTH = 30.0;
+    private static final double MIMIC_HEALTH = 50.0;
+    private static final double RABBIT_HEALTH = 8.0;
+    private static final double RABBIT_WANDER_PACE = 1.0;
+    private static final double RABBIT_RUN_PACE = 4.5;
+    private static final double RABBIT_FLEE_RADIUS = 5.0;
+    private static final double BOAR_HEALTH = 40.0;
+    private static final double BOAR_WANDER_PACE = 0.8;
+    private static final double BOAR_RUN_PACE = 3.0;
+    private static final double DUCK_HEALTH = 8.0;
+    private static final double DUCK_WANDER_PACE = 0.8;
+    private static final double DUCK_RUN_PACE = 3.5;
+    private static final double DUCK_FLEE_RADIUS = 5.0;
+    private static final double FROG_HEALTH = 4.0;
+    private static final double FROG_WANDER_PACE = 0.6;
+    private static final double FROG_RUN_PACE = 3.0;
+    private static final double FROG_FLEE_RADIUS = 3.0;
     /** The flee radius of a species that never flees. */
     private static final double NO_FLEE = 0.0;
 
@@ -68,8 +91,13 @@ public enum Species {
         return speeds;
     }
 
-    /** @return how close the player may come before the species runs, in tiles, or 0 when it never runs */
+    /**
+     * Gives how close the player may come before the species runs. Only a temperament that flees has a radius, so the
+     * table can never make a hostile or a defensive species run.
+     *
+     * @return the flee radius in tiles, or 0 when the species never runs
+     */
     public double fleeRadiusTiles() {
-        return fleeRadiusTiles;
+        return temperament.fleesFromPlayer() ? fleeRadiusTiles : NO_FLEE;
     }
 }
