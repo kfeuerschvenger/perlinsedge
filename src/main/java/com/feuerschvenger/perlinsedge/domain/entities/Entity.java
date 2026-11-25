@@ -209,6 +209,13 @@ public abstract class Entity {
      */
     public abstract double getRenderOffsetY();
 
+    /**
+     * Gives the side this entity fights for, which decides who its blows provoke and who it may hurt.
+     *
+     * @return the faction of this entity
+     */
+    public abstract Faction faction();
+
     // ==================================================================
     //  Getters
     // ==================================================================

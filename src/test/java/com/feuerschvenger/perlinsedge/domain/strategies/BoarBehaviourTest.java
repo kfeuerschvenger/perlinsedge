@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.strategies;
 
+import com.feuerschvenger.perlinsedge.domain.entities.Faction;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.animals.Boar;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
@@ -142,6 +143,22 @@ class BoarBehaviourTest {
 
         boar.takeDamage(1.0, new Player(HOME + 3, HOME));
         assertTrue(movement.isChasing(), "the player's blow provokes it");
+    }
+
+    @Test
+    void aBoarHurtByAnotherAnimalIsNotProvoked() {
+        final Boar boar = new Boar(HOME, HOME);
+
+        boar.takeDamage(1.0, new Boar(HOME + 3, HOME));
+
+        assertFalse(((BoarMovementStrategy) boar.getMovementStrategy()).isChasing(), "wildlife does not provoke");
+    }
+
+    @Test
+    void everyEntityAnswersTheFactionOfItsKind() {
+        assertEquals(Faction.PLAYER, new Player(HOME, HOME).faction());
+        assertEquals(Faction.MONSTER, new Slime(HOME, HOME).faction());
+        assertEquals(Faction.WILDLIFE, new Boar(HOME, HOME).faction());
     }
 
     @Test

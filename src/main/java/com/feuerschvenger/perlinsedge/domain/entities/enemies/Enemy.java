@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.entities.enemies;
 
+import com.feuerschvenger.perlinsedge.domain.entities.Faction;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.strategies.CreatureAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.CreatureMovementStrategy;
@@ -34,5 +35,15 @@ public abstract class Enemy extends Creature {
     @Override
     public boolean isHostile() {
         return true;
+    }
+
+    /**
+     * Enemies fight for the monsters.
+     *
+     * @return always {@link Faction#MONSTER}
+     */
+    @Override
+    public Faction faction() {
+        return Faction.MONSTER;
     }
 }

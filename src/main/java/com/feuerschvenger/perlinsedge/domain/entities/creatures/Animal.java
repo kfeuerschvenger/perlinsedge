@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.entities.Faction;
 import com.feuerschvenger.perlinsedge.domain.strategies.CreatureAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.CreatureMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.NoAttack;
@@ -64,6 +65,16 @@ public abstract class Animal extends Creature {
     @Override
     public boolean isHostile() {
         return false;
+    }
+
+    /**
+     * Animals are wildlife.
+     *
+     * @return always {@link Faction#WILDLIFE}
+     */
+    @Override
+    public Faction faction() {
+        return Faction.WILDLIFE;
     }
 
     /**
