@@ -21,7 +21,7 @@ import java.util.Random;
  * Places creatures on a map from a seed, for the monsters and the animals alike. The tiles of the habitat of a species
  * are found once and kept. A call to {@link #spawn} takes the ones that are free and outside a keep out disc, shuffles
  * only as many of them as it needs with a partial Fisher-Yates, and builds a creature on each tile it took; a call to
- * {@link #spawnOne} places a single creature with no scan and no allocation. The same world seed, species and spawn
+ * {@link #spawnOne} places a single creature with no map scan and no array allocation. The same world seed, species and spawn
  * index give the same tiles on every run, and the work is linear in the size of the map: there is no rejection loop, so
  * a habitat that is too small ends in fewer creatures rather than in a long search.
  */
@@ -40,8 +40,9 @@ public final class FaunaSpawner {
     private final long worldSeed;
     /**
      * The tiles of the habitat of each species that have room to move, as {@code y * width + x} in scan order, found
-     * once per species and kept for the life of the spawner: the terrain does not change, so only the occupancy and
-     * the keep out are checked when a creature is placed.
+     * once per species and kept for the life of the spawner. The list only narrows the candidates: a building, a
+     * floor or a resource can appear on a tile later, so {@link #spawnOne} checks the habitat again, with the
+     * occupancy and the keep out, when it picks a tile.
      */
     private final Map<Species, int[]> habitatTiles = new EnumMap<>(Species.class);
 
@@ -104,9 +105,10 @@ public final class FaunaSpawner {
     }
 
     /**
-     * Places one creature of a species on a free tile of its habitat outside the keep out, without scanning the map or
-     * allocating an array: it starts at a tile of the cached habitat drawn from the seed and walks on to the first
-     * tile that is free, so the cost is one pass over the habitat at worst and one tile in the usual case.
+     * Places one creature of a species on a free tile of its habitat outside the keep out, with no map scan and no
+     * array allocation: it starts at a tile of the cached habitat drawn from the seed and walks on to the first tile
+     * that still accepts the species and is free, so the cost is one pass over the habitat at worst and one tile in
+     * the usual case.
      *
      * @param species    the species to build
      * @param spawnIndex how many creatures of the species spawned before this call, which the creature takes as its
@@ -119,11 +121,13 @@ public final class FaunaSpawner {
         if (tiles.length == 0) {
             return Optional.empty();
         }
-        final int start = new Random(seedFor(worldSeed, species, spawnIndex)).nextInt(tiles.length);
-        final int width = map.getWidth();
+        final var start = new Random(seedFor(worldSeed, species, spawnIndex)).nextInt(tiles.length);
+        final var width = map.getWidth();
         for (var i = 0; i < tiles.length; i++) {
-            final int tile = tiles[(start + i) % tiles.length];
-            if (isFree(tile % width, tile / width, keepOut)) {
+            final var tile = tiles[(start + i) % tiles.length];
+            final var x = tile % width;
+            final var y = tile / width;
+            if (species.habitat().accepts(map, x, y) && isFree(x, y, keepOut)) {
                 return Optional.of(place(species, tile, spawnIndex));
             }
         }

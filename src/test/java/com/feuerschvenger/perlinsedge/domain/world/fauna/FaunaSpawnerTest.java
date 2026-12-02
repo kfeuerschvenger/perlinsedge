@@ -1,6 +1,8 @@
 package com.feuerschvenger.perlinsedge.domain.world.fauna;
 
 import com.feuerschvenger.perlinsedge.domain.entities.animals.Rabbit;
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingFactory;
+import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.TerrainGrid;
@@ -227,6 +229,30 @@ class FaunaSpawnerTest {
 
         assertEquals(9, spots.size(), "every call took a tile no one held");
         assertTrue(spawner.spawnOne(Species.RABBIT, 9, KeepOut.NONE).isEmpty());
+    }
+
+    @Test
+    void spawnOneNeverLandsOnATileThatWasBuiltOnAfterTheHabitatWasCached() {
+        final var map = TerrainGrid.of(
+                "mmmmm",
+                "mgggm",
+                "mgggm",
+                "mgggm",
+                "mmmmm");
+        final var spawner = spawnerOn(map, SEED);
+        spawner.prepare(Species.RABBIT);
+        map.getTile(1, 1).setBuilding(BuildingFactory.create(BuildingType.STANDING_TORCH, 1, 1));
+        map.getTile(2, 2).setFloor(BuildingFactory.create(BuildingType.BRIDGE, 2, 2));
+
+        final var spots = new HashSet<Spot>();
+        for (var index = 0; index < 7; index++) {
+            spots.addAll(spotsOf(List.of(spawner.spawnOne(Species.RABBIT, index, KeepOut.NONE).orElseThrow())));
+        }
+
+        assertEquals(7, spots.size());
+        assertFalse(spots.contains(new Spot(1, 1)), "a rabbit stands on a building");
+        assertFalse(spots.contains(new Spot(2, 2)), "a rabbit stands on a bridge");
+        assertTrue(spawner.spawnOne(Species.RABBIT, 7, KeepOut.NONE).isEmpty());
     }
 
     @Test
