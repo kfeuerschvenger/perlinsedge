@@ -6,6 +6,8 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.TerrainGrid;
 import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaSpawner;
 import com.feuerschvenger.perlinsedge.domain.world.fauna.KeepOut;
+import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
+import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileType;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +35,14 @@ class FaunaDirectorTest {
     private static final int SLIMES = 20;
     /** The rabbits a species keeps once topped up, which is the low share of its start count. */
     private static final long STABLE_RABBITS = Math.round(START_RABBITS * FaunaDirector.LOW_SHARE);
+    /** The first tile column and row of the patch of grass the boars live on, inside the keep out of the player. */
+    private static final int BOAR_PATCH_START = 12;
+    /** The side of the patch of grass the boars live on, in tiles. */
+    private static final int BOAR_PATCH_SIDE = 5;
+    /** The ticks of a 60th of a second that add up to the interval. */
+    private static final int TICKS_PER_INTERVAL = 1800;
+    /** The length of one tick, a 60th of a second. */
+    private static final double TICK_SECONDS = 1.0 / 60;
     /** One tick short of the interval. */
     private static final double JUST_BEFORE = FaunaDirector.INTERVAL_SECONDS - 0.1;
     /** The interval between two checks. */
@@ -54,7 +64,10 @@ class FaunaDirectorTest {
         }
 
         private World(int rabbits, int boars, int slimes) {
-            final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
+            this(TerrainGrid.filled(SIDE, SIDE, TileType.GRASS), rabbits, boars, slimes);
+        }
+
+        private World(TileMap map, int rabbits, int boars, int slimes) {
             state.setCurrentMap(map);
             state.setPlayer(new Player(PLAYER_TILE, PLAYER_TILE));
             state.setWorldSeed(SEED);
@@ -115,8 +128,8 @@ class FaunaDirectorTest {
         world.kill(5);
 
         // 1800 ticks of a 60th of a second add up to a hair under the interval in floating point
-        for (var tick = 0; tick < 1801; tick++) {
-            world.director.update(1.0 / 60);
+        for (var tick = 0; tick <= TICKS_PER_INTERVAL; tick++) {
+            world.director.update(TICK_SECONDS);
         }
 
         assertEquals(START_RABBITS - 4, world.rabbits());
@@ -242,6 +255,25 @@ class FaunaDirectorTest {
 
         final var species = world.newcomers().stream().map(Creature::species).toList();
         assertEquals(List.of(Species.BOAR, Species.RABBIT), species, "boars at 40% go first, then rabbits at 50%");
+    }
+
+    @Test
+    void aLowSpeciesWithNoFreeTileDoesNotBlockTheOtherLowSpecies() {
+        final var map = TerrainGrid.filled(SIDE, SIDE, TileType.SAND);
+        for (var x = BOAR_PATCH_START; x < BOAR_PATCH_START + BOAR_PATCH_SIDE; x++) {
+            for (var y = BOAR_PATCH_START; y < BOAR_PATCH_START + BOAR_PATCH_SIDE; y++) {
+                map.setTile(x, y, new Tile(x, y, TileType.GRASS));
+            }
+        }
+        final var world = new World(map, START_RABBITS, START_BOARS, 0);
+        world.kill(Species.RABBIT, 5);
+        world.kill(Species.BOAR, 8);
+
+        world.director.update(INTERVAL);
+
+        assertEquals(1, world.newcomers().size(), "one placement per interval");
+        assertEquals(Species.RABBIT, world.newcomers().get(0).species(),
+                "the boar patch lies inside the keep out, so the rabbits are served");
     }
 
     @Test
