@@ -18,6 +18,7 @@ class CreatureActionTest {
     private static final int HOME = 10;
     private static final double COOLDOWN = 2.0;
     private static final double LONG_AFTER_THE_STRIKE = 1.0;
+    private static final double SHORT_COOLDOWN = 0.2;
 
     /** A creature that moves by a step the test chooses, and that hurries when the test says so. */
     private static final class Mover implements CreatureMovementStrategy {
@@ -124,6 +125,19 @@ class CreatureActionTest {
 
         animal.updateAttackCooldown(LONG_AFTER_THE_STRIKE);
         assertEquals(CreatureAction.IDLE, animal.getAction());
+    }
+
+    @Test
+    void aCooldownShorterThanTheShowTimeShowsTheBlowOnlyWhileItRuns() {
+        final TestAnimal animal = new TestAnimal(new Mover(), SHORT_COOLDOWN);
+
+        assertEquals(CreatureAction.IDLE, animal.getAction(), "no blow has been struck yet");
+
+        animal.resetAttackCooldown();
+        assertEquals(CreatureAction.STRIKE, animal.getAction());
+
+        animal.updateAttackCooldown(SHORT_COOLDOWN);
+        assertEquals(CreatureAction.IDLE, animal.getAction(), "the cooldown is over, so is the blow");
     }
 
     @Test

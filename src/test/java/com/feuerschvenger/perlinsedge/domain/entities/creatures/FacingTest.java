@@ -30,6 +30,27 @@ class FacingTest {
     }
 
     @Test
+    void aStepNearlyStraightDownOrUpTheScreenKeepsTheSideWhateverTheWobble() {
+        // Within the dead zone: a wobble of one hundredth of a tile across a step of a tile either way
+        for (Facing facing : new Facing[] {Facing.DOWN_LEFT, Facing.DOWN_RIGHT}) {
+            assertEquals(facing, Facing.after(facing, 1.0, 1.01));
+            assertEquals(facing, Facing.after(facing, 1.01, 1.0));
+        }
+        for (Facing facing : new Facing[] {Facing.UP_LEFT, Facing.UP_RIGHT}) {
+            assertEquals(facing, Facing.after(facing, -1.0, -1.01));
+            assertEquals(facing, Facing.after(facing, -1.01, -1.0));
+        }
+        // A tiny step has the same wobble in proportion, so the size of the step does not matter
+        assertEquals(Facing.DOWN_LEFT, Facing.after(Facing.DOWN_LEFT, 1e-4, 1.01e-4));
+    }
+
+    @Test
+    void aStepWellOffTheScreenAxisTurnsTheSide() {
+        assertEquals(Facing.DOWN_RIGHT, Facing.after(Facing.DOWN_LEFT, 1.0, 0.8));
+        assertEquals(Facing.DOWN_LEFT, Facing.after(Facing.DOWN_RIGHT, 0.8, 1.0));
+    }
+
+    @Test
     void noStepChangesNothing() {
         for (Facing facing : Facing.values()) {
             assertEquals(facing, Facing.after(facing, 0, 0));

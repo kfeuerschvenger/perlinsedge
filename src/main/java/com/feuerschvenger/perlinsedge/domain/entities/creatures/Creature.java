@@ -135,9 +135,34 @@ public abstract class Creature extends Entity {
         return movementStrategy.isRushing() ? CreatureAction.RUSH : CreatureAction.MOVE;
     }
 
-    /** True while the cooldown of a creature that fights is still in the first moments after a strike. */
+    /**
+     * Gives how far the squash that telegraphs the next strike has gone, which a drawing reads to wind the body up.
+     * It is zero by default, for a creature that gives no such warning.
+     *
+     * @return 0 when the creature is not winding up, rising to 1 at the moment of the strike
+     */
+    public double getWindupProgress() {
+        return 0.0;
+    }
+
+    /**
+     * Gives where in its breath the creature is at clock zero, which a drawing reads to breathe it out of step with
+     * its neighbours. It is zero by default, for a creature that does not breathe.
+     *
+     * @return the phase, from 0 up to but not including 1
+     */
+    public double getBreathPhase() {
+        return 0.0;
+    }
+
+    /**
+     * True while the cooldown of a creature that fights is running and still in the first moments after a strike. The
+     * blow shows for no longer than the cooldown lasts, so a creature that strikes more often than the show time
+     * does not show the blow for ever.
+     */
     private boolean isShowingStrike() {
-        return attackCooldown > 0 && attackTimer > attackCooldown - STRIKE_SHOW_SECONDS;
+        final double showSeconds = Math.min(STRIKE_SHOW_SECONDS, attackCooldown);
+        return attackTimer > 0 && attackTimer > attackCooldown - showSeconds;
     }
 
     /**

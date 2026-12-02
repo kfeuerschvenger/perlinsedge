@@ -16,8 +16,12 @@ public enum Facing {
     /** Up and to the right on screen: the back of the creature, as drawn. */
     UP_RIGHT(true, false);
 
-    /** Smallest component of a screen step that counts as a step along that axis, in tiles. */
-    private static final double MIN_STEP = 1e-6;
+    /**
+     * Smallest share of the length of a step that a component along a screen axis must reach to count as a step along
+     * that axis. A step within about 4 degrees of a screen axis keeps the other half of the facing, so a creature that
+     * heads nearly straight up or down does not flip from side to side with every small wobble of its path.
+     */
+    private static final double DEAD_ZONE_RATIO = 0.1;
 
     private final boolean away;
     private final boolean left;
@@ -44,9 +48,9 @@ public enum Facing {
     }
 
     /**
-     * Gives the facing after a step. A component of the step along a screen axis that is too small to count keeps that
-     * half of the current facing, so a creature that steps along a tile diagonal keeps looking to the same side, and a
-     * step that is no step at all changes nothing.
+     * Gives the facing after a step. A component of the step along a screen axis that is too small a share of the step
+     * to count keeps that half of the current facing, so a creature that steps along a tile diagonal keeps looking to
+     * the same side, and a step that is no step at all changes nothing.
      *
      * @param current the facing before the step
      * @param tileDx  the step along the tile X axis
@@ -56,8 +60,9 @@ public enum Facing {
     public static Facing after(Facing current, double tileDx, double tileDy) {
         final double screenDx = tileDx - tileDy;
         final double screenDy = tileDx + tileDy;
-        final boolean toTheLeft = Math.abs(screenDx) > MIN_STEP ? screenDx < 0 : current.left;
-        final boolean upwards = Math.abs(screenDy) > MIN_STEP ? screenDy < 0 : current.away;
+        final double deadZone = DEAD_ZONE_RATIO * Math.hypot(tileDx, tileDy);
+        final boolean toTheLeft = Math.abs(screenDx) > deadZone ? screenDx < 0 : current.left;
+        final boolean upwards = Math.abs(screenDy) > deadZone ? screenDy < 0 : current.away;
         return of(upwards, toTheLeft);
     }
 
