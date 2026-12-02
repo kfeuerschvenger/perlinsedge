@@ -15,6 +15,9 @@ import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
  */
 public final class LineOfSight {
 
+    /** Doubles a count of finished tiles, so the walk compares tile edges with whole numbers, not halves. */
+    private static final int DOUBLE = 2;
+
     /** Not instantiable: the class only holds the walk. */
     private LineOfSight() {
     }
@@ -40,7 +43,7 @@ public final class LineOfSight {
         var doneY = 0;
         while (doneX < tilesX || doneY < tilesY) {
             // Compares how far along each axis the segment has gone at the next tile edge: equal means a corner
-            final int decision = (1 + 2 * doneX) * tilesY - (1 + 2 * doneY) * tilesX;
+            final int decision = (1 + DOUBLE * doneX) * tilesY - (1 + DOUBLE * doneY) * tilesX;
             if (decision == 0) {
                 if (blocks(map, x + stepX, y, x1, y1) || blocks(map, x, y + stepY, x1, y1)) {
                     return false;

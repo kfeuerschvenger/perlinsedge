@@ -162,6 +162,7 @@ public enum TileType {
             return fertile;
         }
 
+        /** @return true when the terrain stops a flying projectile */
         public boolean blocksProjectiles() {
             return blocksProjectiles;
         }

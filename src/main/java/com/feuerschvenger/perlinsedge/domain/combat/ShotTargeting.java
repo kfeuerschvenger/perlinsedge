@@ -35,7 +35,7 @@ public enum ShotTargeting {
          * @param candidate the creature to weigh, or null for none
          * @return the closer of the two, or null when neither can be hit
          */
-        private Creature nearer(Projectile shot, Creature best, Creature candidate) {
+        private static Creature nearer(Projectile shot, Creature best, Creature candidate) {
             if (candidate == null || shot.isShooter(candidate) || !shot.reaches(candidate)) {
                 return best;
             }

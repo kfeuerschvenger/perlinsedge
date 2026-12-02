@@ -74,7 +74,7 @@ class ProjectileManagerTest {
         return new Projectile(state.getPlayer(), 2.0, LANE, 1.0, 0.0, playerArrow(damage));
     }
 
-    private Projectile monsterShot(double damage) {
+    private static Projectile monsterShot(double damage) {
         return new Projectile(new Skeleton(2, LANE), 2.0, LANE, 1.0, 0.0, ProjectileProfile.monsterArrow(damage, RANGE));
     }
 
@@ -84,7 +84,7 @@ class ProjectileManagerTest {
     }
 
     /** Ticks the manager until every shot is gone or ten seconds have passed. */
-    private void flyEverything(ProjectileManager shotManager, GameStateManager world) {
+    private static void flyEverything(ProjectileManager shotManager, GameStateManager world) {
         for (var tick = 0; tick < 600 && !world.getProjectiles().isEmpty(); tick++) {
             shotManager.update(TICK);
         }
@@ -251,7 +251,7 @@ class ProjectileManagerTest {
     }
 
     /** Hits a boar again and again with arrows that only scratch it and counts the ammunition that comes back. */
-    private int recoveredAfterManyHits(long seed) {
+    private static int recoveredAfterManyHits(long seed) {
         final GameStateManager world = newWorld(seed);
         final ProjectileManager shots = new ProjectileManager(world, new CombatManager(world));
         final Boar boar = new Boar(6, LANE);

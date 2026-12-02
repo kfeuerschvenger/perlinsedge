@@ -34,6 +34,9 @@ public final class AssetPaths {
     /** The strip with the slime frames. */
     public static final String SLIME_STRIP = ENTITIES + "slime-1.png";
 
+    /** The strip with the frames of the arrow, one for each direction it can point in. */
+    public static final String ARROW_STRIP = ENTITIES + "arrow.png";
+
     /** The full heart icon. */
     public static final String HEART_FULL = BASE + "gui/heart-full.png";
 

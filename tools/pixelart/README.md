@@ -19,6 +19,7 @@ flowchart LR
   I[items.py] --> O
   B[buildings.py] --> O
   K[creatures.py] --> O
+  J[projectiles.py] --> O
   Q --> G[hearts]
   L[tiles.py] --> O[src/main/resources/assets]
   T[trees.py] --> O
@@ -95,6 +96,14 @@ python -I -B tools/pixelart/creatures.py <out dir> [preview dir]
 
 The game picks the row from what the creature is doing, see `CreatureSheet`: the walk and hop rows alternate with the distance walked, the duck shows its swim row on a water tile and its flap row while it flees, and the boar shows its charge row while it chases. A sheet that is missing, or whose size is not a whole number of cells, leaves its species drawn as a circle in the colour set for it in `CreatureSheet`, and logs a warning. The optional preview folder gets each sheet at 8x over grass green.
 
+## Projectiles drawn by script
+
+```bash
+python -I -B tools/pixelart/projectiles.py <out dir> [preview dir]
+```
+
+`projectiles.py` draws the sheet of the arrow with no raw input, and `build.py` writes it to `assets/entities/arrow.png` next to the creature sheets. The sheet is a strip of 8 cells of 16x16, one for each way an arrow can point on screen, clockwise from the right: right, down right, down, down left, left, up left, up and up right. Every cell is drawn on its own, with nothing rotated or mirrored, so each direction has clean pixels: a wooden shaft with a small iron head at the leading end and two light feathers at the tail, in colours of `palette.hex` with the shared dark outline. The script stops when a pixel is not on the palette. The middle of the shaft is the centre of the cell, which the game places on the point the arrow is at, raised to the height an arrow flies at, and the cell is picked from the direction of the shot as it looks on screen. A sheet that is missing, or whose size is not 8 cells of 16x16, leaves the arrow drawn as a small dot, and logs a warning. The optional preview folder gets the sheet at 8x over grass green.
+
 ## Raw layout
 
 | Raw input | Output |
@@ -104,6 +113,7 @@ The game picks the row from what the creature is doing, see `CreatureSheet`: the
 | `entities/slime-<n>.png` | `assets/entities/slime-<n>.png`, a 6 frame strip |
 | none, drawn by `player.py` | `assets/entities/player.png`, a 128x72 sheet |
 | none, drawn by `creatures.py` | `assets/entities/<creature>.png`, a two column sheet for each creature but the slime |
+| none, drawn by `projectiles.py` | `assets/entities/arrow.png`, a 128x16 strip with one cell for each of 8 directions |
 
 The game picks up any variant number it finds, so adding `willow-2.png` or a second tile variant `grass-2.png` needs no code change.
 
