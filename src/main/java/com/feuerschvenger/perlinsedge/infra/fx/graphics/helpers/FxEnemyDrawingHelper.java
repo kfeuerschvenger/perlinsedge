@@ -38,7 +38,7 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX Tile's top vertex X coordinate
      * @param tileTopY Tile's top vertex Y coordinate
      * @param zoom Current zoom factor
-     * @param slime Slime entity to render
+     * @param slime a creature with a slime body
      * @param gameTime the game clock in seconds, which drives the breathing of a slime that stands still
      */
     public static void drawSlime(GraphicsContext gc, double tileTopX, double tileTopY, double zoom, Creature slime,
@@ -76,7 +76,7 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX  tile's top vertex X coordinate
      * @param tileTopY  tile's top vertex Y coordinate
      * @param zoom      current zoom factor
-     * @param slime     the slime
+     * @param slime     a creature with a slime body
      * @param gameTime  the game clock in seconds, which drives the breathing of a slime that stands still
      */
     public static void addSlimeShadow(ShadowList shadows, double tileTopX, double tileTopY, double zoom, Creature slime,
@@ -93,7 +93,7 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX  tile's top vertex X coordinate
      * @param tileTopY  tile's top vertex Y coordinate
      * @param zoom      current zoom factor
-     * @param slime     the slime
+     * @param slime     a creature with a slime body
      * @param gameTime  the game clock in seconds
      * @param frames    gives the image of a slime frame, null when there is none, see {@link SpriteLayout#slimeFrame}
      */
@@ -146,12 +146,16 @@ public final class FxEnemyDrawingHelper {
 
     /** Returns how wide a slime that stands still is drawn: breathing, or spread by the squash before a strike. */
     private static double restingWidthFactor(Creature slime, double gameTime) {
-        return SlimeSquash.width(slime.body().getWindupProgress(), SlimeSquash.breath(gameTime, slime.body().getBreathPhase()));
+        final var body = slime.body();
+        return SlimeSquash.width(body.getWindupProgress(),
+                SlimeSquash.breath(gameTime, body.getBreathPhase()));
     }
 
     /** Returns how tall a slime that stands still is drawn: breathing, or squashed before a strike. */
     private static double restingHeightFactor(Creature slime, double gameTime) {
-        return SlimeSquash.height(slime.body().getWindupProgress(), SlimeSquash.breath(gameTime, slime.body().getBreathPhase()));
+        final var body = slime.body();
+        return SlimeSquash.height(body.getWindupProgress(),
+                SlimeSquash.breath(gameTime, body.getBreathPhase()));
     }
 
     /**
