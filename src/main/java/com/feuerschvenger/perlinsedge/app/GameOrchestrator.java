@@ -381,6 +381,8 @@ public class GameOrchestrator {
                 // The player goes first: whatever is left to repair may throw, and a player on a map it does not
                 // belong to must not survive that
                 gameState.setPlayer(null);
+                // The animals counted for the old world must not be topped up on the new map
+                faunaDirector.clear();
                 repairAfterReplacedMap(request, e);
             }
             throw e;

@@ -1,8 +1,11 @@
 package com.feuerschvenger.perlinsedge.app;
 
+import com.feuerschvenger.perlinsedge.app.managers.FaunaDirector;
 import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.config.RecipeManager;
+import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaTable;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
@@ -31,6 +34,8 @@ import javafx.scene.layout.Pane;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -249,6 +254,22 @@ class GameOrchestratorTest {
 
         onFx(orchestrator::regenerateMap);
         assertNotNull(state.getPlayer(), "the retry placed a player again");
+    }
+
+    @Test
+    void aFailureAfterTheMapWasReplacedForgetsTheAnimalsOfTheOldWorldSoNoneIsToppedUpOnTheNewMap() {
+        onFx(() -> orchestrator.startNewGame(MapType.DESERT));
+        assertThrows(IllegalStateException.class, () -> onFx(() -> {
+            minimap.failNext = true;
+            applyConfig(MapType.TUNDRA);
+        }));
+        // A player on the new map and no animal alive: a director that still counted the old world would top up
+        state.setPlayer(new Player(0, 0));
+        state.setCreatures(new ArrayList<>());
+
+        onFx(() -> orchestrator.update(FaunaDirector.INTERVAL_SECONDS));
+
+        assertTrue(state.getCreatures().stream().noneMatch(c -> FaunaTable.animals().contains(c.species())));
     }
 
     @Test
