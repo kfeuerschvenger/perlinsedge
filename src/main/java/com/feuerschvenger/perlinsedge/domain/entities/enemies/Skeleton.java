@@ -17,7 +17,7 @@ public class Skeleton extends Enemy {
     // ==================================================================
     //  Default Configuration Constants
     // ==================================================================
-    private static final double MAX_HEALTH = 30.0;
+    private static final double MAX_HEALTH = Species.SKELETON.maxHealth();
     private static final double ATTACK_DAMAGE = 8.0;
     private static final double ATTACK_COOLDOWN = 3.0;
     private static final Rgba BONE_COLOR = Rgba.rgb(226, 220, 200);

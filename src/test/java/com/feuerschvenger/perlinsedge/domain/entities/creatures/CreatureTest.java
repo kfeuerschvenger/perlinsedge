@@ -61,20 +61,10 @@ class CreatureTest {
         }
     }
 
-    /** An animal with no species, because the real animal species come with their own unit. */
+    /** An animal of the rabbit species, wired to a recording movement. */
     private static final class TestAnimal extends Animal {
         private TestAnimal(CreatureMovementStrategy movement) {
-            super(START_TILE, START_TILE, MAX_HEALTH, movement);
-        }
-
-        @Override
-        public Species species() {
-            throw new UnsupportedOperationException("a test creature is not a species the game builds");
-        }
-
-        @Override
-        public double getRenderOffsetY() {
-            return 0;
+            super(START_TILE, START_TILE, Species.RABBIT, movement);
         }
     }
 

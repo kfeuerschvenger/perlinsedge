@@ -15,7 +15,7 @@ public class Slime extends Enemy {
     // ==================================================================
     //  Configuration Constants
     // ==================================================================
-    private static final double MAX_HEALTH = 30.0;
+    private static final double MAX_HEALTH = Species.SLIME.maxHealth();
     private static final double ATTACK_DAMAGE = 10.0;
     private static final double ATTACK_COOLDOWN = 1.0;
 

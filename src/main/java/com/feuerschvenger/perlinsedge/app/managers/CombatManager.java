@@ -8,12 +8,14 @@ import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.pathfinding.InteractionPlanner;
 import com.feuerschvenger.perlinsedge.domain.utils.DamageNumbers;
+import com.feuerschvenger.perlinsedge.domain.utils.Hashes;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Manages combat interactions between player and enemies.
@@ -27,6 +29,8 @@ public class CombatManager {
     private static final double HALF_SECTOR_ADJUSTMENT = DIRECTION_SECTOR_SIZE / 2;
 
     private final GameStateManager gameState;
+    /** How many creatures have died, which steps the seed of the loot draws. */
+    private long deaths;
 
     /**
      * Updates all creatures in the game world. The attack of a creature belongs to its attack strategy, which runs
@@ -139,7 +143,8 @@ public class CombatManager {
      * Generates and registers loot drops at the creature's position.
      */
     private void generateLootDrops(Creature creature) {
-        List<Item> drops = LootManager.getInstance().generateLootForEnemy(creature.getClass());
+        List<Item> drops = LootManager.getInstance().generateLootForCreature(creature.species(),
+                new Random(nextLootSeed()));
 
         for (Item item : drops) {
             gameState.getDroppedItems().add(
@@ -152,6 +157,17 @@ public class CombatManager {
                     )
             );
         }
+    }
+
+    /**
+     * Gives the seed of the next loot draw: the world seed stepped once per death and scrambled, so the drops of a
+     * world follow from its seed and from the order of the kills, and two deaths draw unrelated quantities.
+     *
+     * @return the seed of the draw of the death that is being processed
+     */
+    long nextLootSeed() {
+        deaths++;
+        return Hashes.scramble(gameState.getWorldSeed() + Hashes.GOLDEN_GAMMA * deaths);
     }
 
     /**

@@ -8,6 +8,9 @@ import com.feuerschvenger.perlinsedge.domain.entities.items.ToolStats;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -107,6 +110,30 @@ class CombatManagerTest {
         combat.strikeEnemy(slime);
 
         assertTrue(slime.getHealth() < afterFirst);
+    }
+
+    @Test
+    void theLootSeedFollowsTheWorldSeedAndTheSameWorldGivesTheSameSequence() {
+        state.setWorldSeed(42L);
+        final CombatManager other = new CombatManager(state);
+
+        for (int death = 0; death < 5; death++) {
+            assertEquals(combat.nextLootSeed(), other.nextLootSeed(), "the death number " + death);
+        }
+    }
+
+    @Test
+    void theLootSeedStepsOnEveryDeathAndAnotherWorldSeedGivesAnotherSequence() {
+        state.setWorldSeed(42L);
+        final Set<Long> seeds = new HashSet<>();
+        final int deaths = 100;
+        for (int death = 0; death < deaths; death++) {
+            seeds.add(combat.nextLootSeed());
+        }
+        assertEquals(deaths, seeds.size(), "no two deaths draw from the same seed");
+
+        state.setWorldSeed(43L);
+        assertFalse(seeds.contains(new CombatManager(state).nextLootSeed()), "another world draws other quantities");
     }
 
     @Test

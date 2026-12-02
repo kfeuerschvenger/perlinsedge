@@ -835,6 +835,11 @@ public class Player extends Entity implements Container {
 
     @Override
     public double getRenderOffsetY() { return RENDER_OFFSET_Y; }
+
+    /** @return always {@link Faction#PLAYER} */
+    @Override
+    public Faction faction() { return Faction.PLAYER; }
+
     @Override
     public double getMaxHealth() { return MAX_HEALTH; }
     public List<Item> getInventory() { return Collections.unmodifiableList(inventory); }

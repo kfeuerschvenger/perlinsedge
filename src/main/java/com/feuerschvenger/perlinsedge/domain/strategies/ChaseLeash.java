@@ -3,28 +3,48 @@ package com.feuerschvenger.perlinsedge.domain.strategies;
 import com.feuerschvenger.perlinsedge.config.AppConfig.EnemyConfig.ChaseRange;
 
 /**
- * Decides whether a hostile creature is chasing the player, with the same rules for every enemy type. It is
- * hostile-only: animals never chase the player.
- * A chase starts when the player is within the aggro range. Once started it goes on until the player passes the
- * leash range, which is larger than the aggro range so the edge does not flicker, or until the player has stayed
- * outside the aggro range for the lose time. A dead player ends the chase.
- * An enemy that is hurt from beyond its aggro range is alerted, see {@link #alert()}: the chase holds for the lose
- * time whatever the distance, so the attacker cannot shake it off by standing back at once.
+ * Decides whether a creature is chasing the player, with the same rules for every type.
+ *
+ * <p>A {@link ChaseTrigger} says what starts the chase.</p>
+ *
+ * <p>The monsters start a chase when the player is within the aggro range.</p>
+ *
+ * <p>A creature that only fights back starts it on an alert and never by proximity.</p>
+ *
+ * <p>A started chase ends when the player passes the leash range, which is larger than the aggro range.</p>
+ *
+ * <p>It also ends when the player stays outside the aggro range for the lose time, and when the player is dead.</p>
+ *
+ * <p>An enemy hurt from beyond its aggro range is alerted, see {@link #alert()}.</p>
+ *
+ * <p>An alert holds the chase for the lose time whatever the distance, so the attacker cannot shake it off.</p>
  */
 final class ChaseLeash {
 
     private final ChaseRange range;
+    private final ChaseTrigger trigger;
     private boolean chasing;
     private double secondsOutsideAggro;
     private double alertSecondsLeft;
 
     /**
-     * Creates a leash that is not chasing.
+     * Creates a leash that is not chasing and starts a chase when the player comes within the aggro range.
      *
      * @param range the aggro, leash and lose distances of the enemy type
      */
     ChaseLeash(ChaseRange range) {
+        this(range, ChaseTrigger.PROXIMITY);
+    }
+
+    /**
+     * Creates a leash that is not chasing.
+     *
+     * @param range   the aggro, leash and lose distances of the creature
+     * @param trigger what starts a chase: the player's approach, or only an alert
+     */
+    ChaseLeash(ChaseRange range, ChaseTrigger trigger) {
         this.range = range;
+        this.trigger = trigger;
     }
 
     /**
@@ -41,7 +61,7 @@ final class ChaseLeash {
             return false;
         }
         if (!chasing) {
-            if (distanceTiles <= range.aggroTiles()) {
+            if (trigger.startsAt(distanceTiles, range)) {
                 chasing = true;
                 secondsOutsideAggro = 0;
             }
