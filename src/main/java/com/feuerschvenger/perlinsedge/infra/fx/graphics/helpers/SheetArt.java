@@ -20,7 +20,9 @@ import javafx.scene.paint.Color;
  */
 final class SheetArt implements CreatureArt {
 
+    /** The configuration, read for the tile proportions. */
     private static final AppConfig CONFIG = AppConfig.getInstance();
+    /** One half, to centre a frame on its tile. */
     private static final double HALF = 0.5;
     /** Diameter of the circle drawn for a creature without art, in pixels at zoom 1. */
     private static final double FALLBACK_SIZE = 30.0;
@@ -33,6 +35,7 @@ final class SheetArt implements CreatureArt {
     /** The share of the shadow opacity a sheet frame casts: all of it. */
     private static final double SILHOUETTE_FADE = 1.0;
 
+    /** The sheet the creatures of the species are drawn from. */
     private final CreatureSheet sheet;
 
     /**

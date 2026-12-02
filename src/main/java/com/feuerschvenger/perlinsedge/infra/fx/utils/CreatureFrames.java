@@ -36,7 +36,7 @@ public final class CreatureFrames {
         final var cellWidth = width / CreatureSheet.COLUMNS;
         final var cellHeight = height / poses;
         final var rows = new ArrayList<List<Image>>(poses);
-        for (int row = 0; row < poses; row++) {
+        for (var row = 0; row < poses; row++) {
             rows.add(facings(reader, row * cellHeight, cellWidth, cellHeight));
         }
         return List.copyOf(rows);
@@ -47,7 +47,7 @@ public final class CreatureFrames {
         final var front = new WritableImage(reader, 0, top, cellWidth, cellHeight);
         final var back = new WritableImage(reader, cellWidth, top, cellWidth, cellHeight);
         final var frames = new ArrayList<Image>(Facing.values().length);
-        for (Facing facing : Facing.values()) {
+        for (var facing : Facing.values()) {
             final var drawn = facing.facesAway() ? back : front;
             frames.add(facing.facesLeft() ? mirrored(drawn) : drawn);
         }
@@ -61,8 +61,8 @@ public final class CreatureFrames {
         final var reader = source.getPixelReader();
         final var flipped = new WritableImage(width, height);
         final var writer = flipped.getPixelWriter();
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
+        for (var y = 0; y < height; y++) {
+            for (var x = 0; x < width; x++) {
                 writer.setArgb(width - 1 - x, y, reader.getArgb(x, y));
             }
         }

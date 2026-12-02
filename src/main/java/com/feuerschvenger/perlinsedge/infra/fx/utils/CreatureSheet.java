@@ -18,11 +18,13 @@ import java.util.Optional;
 public enum CreatureSheet {
     /** Idle, walk a, walk b, attack with the bow drawn. */
     SKELETON(Species.SKELETON, "skeleton.png", Rgba.GRAY) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return SKELETON_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             return switch (action) {
@@ -34,11 +36,13 @@ public enum CreatureSheet {
     },
     /** Closed idle, hop, open bite. */
     MIMIC(Species.MIMIC, "mimic.png", Rgba.BROWN) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return MIMIC_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             return switch (action) {
@@ -50,11 +54,13 @@ public enum CreatureSheet {
     },
     /** Idle, walk a, walk b, charge. */
     BOAR(Species.BOAR, "boar.png", Rgba.DARK_GOLDENROD) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return BOAR_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             return switch (action) {
@@ -66,11 +72,13 @@ public enum CreatureSheet {
     },
     /** Idle, hop a, hop b. */
     RABBIT(Species.RABBIT, "rabbit.png", Rgba.PERU) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return RABBIT_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             return switch (action) {
@@ -81,11 +89,13 @@ public enum CreatureSheet {
     },
     /** Idle on land, swim, flap. */
     DUCK(Species.DUCK, "duck.png", Rgba.YELLOW) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return DUCK_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             if (action == CreatureAction.RUSH) {
@@ -96,11 +106,13 @@ public enum CreatureSheet {
     },
     /** Idle, hop. */
     FROG(Species.FROG, "frog.png", Rgba.LIME_GREEN) {
+        /** {@inheritDoc} */
         @Override
         public int poses() {
             return FROG_POSES;
         }
 
+        /** {@inheritDoc} */
         @Override
         public int row(CreatureAction action, int stride, boolean afloat) {
             return switch (action) {
@@ -118,26 +130,45 @@ public enum CreatureSheet {
     /** The number of different steps in a stride. */
     private static final int STEPS = 2;
 
+    /** The row of a creature that stands still. */
     private static final int IDLE_ROW = 0;
+    /** The row of the first step of a walk or a hop, the second step is the row after it. */
     private static final int FIRST_STEP_ROW = 1;
+    /** How many rows the skeleton sheet has. */
     private static final int SKELETON_POSES = 4;
+    /** The row of the skeleton with the bow drawn. */
     private static final int SKELETON_ATTACK_ROW = 3;
+    /** How many rows the mimic sheet has. */
     private static final int MIMIC_POSES = 3;
+    /** The row of the mimic in its hop. */
     private static final int MIMIC_HOP_ROW = 1;
+    /** The row of the mimic with its mouth open. */
     private static final int MIMIC_BITE_ROW = 2;
+    /** How many rows the boar sheet has. */
     private static final int BOAR_POSES = 4;
+    /** The row of the boar in its charge. */
     private static final int BOAR_CHARGE_ROW = 3;
+    /** How many rows the rabbit sheet has. */
     private static final int RABBIT_POSES = 3;
+    /** How many rows the duck sheet has. */
     private static final int DUCK_POSES = 3;
+    /** The row of the duck swimming. */
     private static final int DUCK_SWIM_ROW = 1;
+    /** The row of the duck flapping its wings. */
     private static final int DUCK_FLAP_ROW = 2;
+    /** How many rows the frog sheet has. */
     private static final int FROG_POSES = 2;
+    /** The row of the frog in its hop. */
     private static final int FROG_HOP_ROW = 1;
 
+    /** The sheet of each species that has one. */
     private static final Map<Species, CreatureSheet> BY_SPECIES = bySpecies();
 
+    /** The species the sheet draws. */
     private final Species species;
+    /** The file name of the sheet under the entities folder. */
     private final String file;
+    /** The colour of the circle drawn for the species when its sheet is missing. */
     private final Rgba fallbackColor;
 
     /**
