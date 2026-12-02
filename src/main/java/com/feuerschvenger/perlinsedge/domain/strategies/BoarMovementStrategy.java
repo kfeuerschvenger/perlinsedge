@@ -85,6 +85,12 @@ public class BoarMovementStrategy implements CreatureMovementStrategy {
         return chaser.isChasing();
     }
 
+    /** A boar hurries while it charges at the player. */
+    @Override
+    public boolean isRushing() {
+        return isChasing();
+    }
+
     /** @return the seed of the wander of this boar, for the tests that check the streams it draws from */
     long wanderSeed() {
         return wanderSeed;

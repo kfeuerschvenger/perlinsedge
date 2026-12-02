@@ -146,6 +146,15 @@ class BoarBehaviourTest {
     }
 
     @Test
+    void aBoarRushesOnlyWhileItChargesAtThePlayer() {
+        final Boar boar = new Boar(HOME, HOME);
+
+        assertFalse(boar.getMovementStrategy().isRushing(), "unprovoked");
+        boar.takeDamage(1.0, new Player(HOME + 3, HOME));
+        assertTrue(boar.getMovementStrategy().isRushing(), "provoked");
+    }
+
+    @Test
     void aBoarHurtByAnotherAnimalIsNotProvoked() {
         final Boar boar = new Boar(HOME, HOME);
 

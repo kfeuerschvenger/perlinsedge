@@ -14,6 +14,10 @@ import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
  */
 public abstract class Creature extends Entity {
     private static final Rgba DEFAULT_COLOR = Rgba.MAGENTA;
+    /** How long a creature that stopped still counts as moving, so a pause of one tick does not flicker the pose. */
+    private static final double MOVE_HOLD_SECONDS = 0.15;
+    /** How long after a strike the creature still shows the blow, in seconds. */
+    private static final double STRIKE_SHOW_SECONDS = 0.4;
 
     protected Rgba color;
     protected double attackDamage;
@@ -21,6 +25,9 @@ public abstract class Creature extends Entity {
     protected double attackTimer;
     protected final CreatureMovementStrategy movementStrategy;
     protected final CreatureAttackStrategy attackStrategy;
+    private Facing facing = Facing.DOWN_RIGHT;
+    private double secondsSinceMoved = MOVE_HOLD_SECONDS;
+    private double distanceWalked;
 
     /**
      * Creates a creature.
@@ -71,10 +78,66 @@ public abstract class Creature extends Entity {
         final var occupancy = context.occupancy();
         updateAttackCooldown(deltaTime);
         occupancy.sync(this);
+        final double fromX = posX;
+        final double fromY = posY;
         movementStrategy.updateMovement(this, deltaTime, context);
+        recordMotion(posX - fromX, posY - fromY, deltaTime);
         occupancy.sync(this);
         attackStrategy.updateAttack(this, deltaTime, context);
         afterUpdate(context.player());
+    }
+
+    /** Remembers the step of this update: the way the creature faces, how far it has walked, when it last moved. */
+    private void recordMotion(double stepX, double stepY, double deltaTime) {
+        final double length = Math.hypot(stepX, stepY);
+        if (length > 0.0) {
+            facing = Facing.after(facing, stepX, stepY);
+            distanceWalked += length;
+            secondsSinceMoved = 0.0;
+        } else {
+            secondsSinceMoved += deltaTime;
+        }
+    }
+
+    /**
+     * Gives the way the creature looks on screen: the way of its last step, or the way it was built facing before it
+     * has moved.
+     *
+     * @return the facing
+     */
+    public Facing getFacing() {
+        return facing;
+    }
+
+    /**
+     * Gives how far the creature has walked since it was created, which a drawing reads to alternate the legs by
+     * distance rather than by time, so the stride keeps pace with the ground.
+     *
+     * @return the distance in tiles
+     */
+    public double getDistanceWalked() {
+        return distanceWalked;
+    }
+
+    /**
+     * Gives what the creature is doing, from its own state: a blow struck in the last moments shows first, then a
+     * creature that is on the move, which hurries when its movement says so, and otherwise it stands.
+     *
+     * @return the action to draw
+     */
+    public final CreatureAction getAction() {
+        if (isShowingStrike()) {
+            return CreatureAction.STRIKE;
+        }
+        if (secondsSinceMoved >= MOVE_HOLD_SECONDS) {
+            return CreatureAction.IDLE;
+        }
+        return movementStrategy.isRushing() ? CreatureAction.RUSH : CreatureAction.MOVE;
+    }
+
+    /** True while the cooldown of a creature that fights is still in the first moments after a strike. */
+    private boolean isShowingStrike() {
+        return attackCooldown > 0 && attackTimer > attackCooldown - STRIKE_SHOW_SECONDS;
     }
 
     /**
