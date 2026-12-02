@@ -16,7 +16,7 @@ public interface CreatureBody {
     }
 
     /**
-     * Gives how far the squash that comes before the next strike has gone.
+     * Gives how far the windup that comes before the next strike has gone.
      *
      * @return 0 when the creature is not winding up, rising to 1 at the moment of the strike
      */

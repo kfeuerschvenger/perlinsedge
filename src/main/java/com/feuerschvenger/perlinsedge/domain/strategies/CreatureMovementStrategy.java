@@ -31,7 +31,8 @@ public interface CreatureMovementStrategy {
     }
 
     /**
-     * Tells whether the creature is on the move at its fastest, running away or charging. It is false by default, for a strategy that has one pace.
+     * Tells whether the creature is on the move at its fastest, running away or charging. It is false by default, for
+     * a strategy that has one pace.
      *
      * @return true while the creature hurries
      */

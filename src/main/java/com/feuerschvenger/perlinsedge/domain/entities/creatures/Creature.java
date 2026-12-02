@@ -14,10 +14,10 @@ import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
  */
 public abstract class Creature extends Entity {
     private static final Rgba DEFAULT_COLOR = Rgba.MAGENTA;
-    /** How long a creature that stopped still counts as moving, so a pause of one tick does not flicker the pose. */
+    /** Grace time before a creature that stopped counts as still, so a pause of one tick is not a stop. */
     private static final double MOVE_HOLD_SECONDS = 0.15;
-    /** How long after a strike the creature still shows the blow, in seconds. */
-    private static final double STRIKE_SHOW_SECONDS = 0.4;
+    /** How long after a blow the creature counts as striking, in seconds. */
+    private static final double STRIKE_HOLD_SECONDS = 0.4;
 
     protected Rgba color;
     protected double attackDamage;
@@ -47,8 +47,8 @@ public abstract class Creature extends Entity {
      */
     protected Creature(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
                        CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy) {
-        this(startX, startY, maxHealth, attackDamage, attackCooldown, movementStrategy, attackStrategy,
-                CreatureBody.still());
+        this(startX, startY, maxHealth, new AttackProfile(attackDamage, attackCooldown), movementStrategy,
+                attackStrategy, CreatureBody.still());
     }
 
     /**
@@ -57,19 +57,18 @@ public abstract class Creature extends Entity {
      * @param startX           initial x-coordinate (tile position)
      * @param startY           initial y-coordinate (tile position)
      * @param maxHealth        maximum health points
-     * @param attackDamage     base damage per attack
-     * @param attackCooldown   time between attacks (seconds)
+     * @param attack           base damage and time between attacks
      * @param movementStrategy movement behaviour
      * @param attackStrategy   attack behaviour
      * @param body             the windup, the breath and the hop of the creature
      */
-    protected Creature(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
+    protected Creature(int startX, int startY, double maxHealth, AttackProfile attack,
                        CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy,
                        CreatureBody body) {
         super(startX, startY, maxHealth);
         this.body = body;
-        this.attackDamage = attackDamage;
-        this.attackCooldown = attackCooldown;
+        this.attackDamage = attack.damage();
+        this.attackCooldown = attack.cooldown();
         this.attackTimer = 0.0;
         this.movementStrategy = movementStrategy;
         this.attackStrategy = attackStrategy;
@@ -143,13 +142,13 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Gives what the creature is doing, from its own state: a blow struck in the last moments shows first, then a
+     * Gives what the creature is doing, from its own state: a blow struck in the last moments comes first, then a
      * creature that is on the move, which hurries when its movement says so, and otherwise it stands.
      *
      * @return the action
      */
     public final CreatureAction getAction() {
-        if (isShowingStrike()) {
+        if (isStriking()) {
             return CreatureAction.STRIKE;
         }
         if (secondsSinceMoved >= MOVE_HOLD_SECONDS) {
@@ -170,12 +169,12 @@ public abstract class Creature extends Entity {
 
     /**
      * True while the cooldown of a creature that fights is running and still in the first moments after a strike. The
-     * blow shows for no longer than the cooldown lasts, so a creature that strikes more often than the show time
-     * does not show the blow for ever.
+     * strike counts for no longer than the cooldown lasts, so a creature that strikes more often than the hold time
+     * is not striking for ever.
      */
-    private boolean isShowingStrike() {
-        final double showSeconds = Math.min(STRIKE_SHOW_SECONDS, attackCooldown);
-        return attackTimer > 0 && attackTimer > attackCooldown - showSeconds;
+    private boolean isStriking() {
+        final double holdSeconds = Math.min(STRIKE_HOLD_SECONDS, attackCooldown);
+        return attackTimer > 0 && attackTimer > attackCooldown - holdSeconds;
     }
 
     /**
@@ -248,7 +247,7 @@ public abstract class Creature extends Entity {
         attackTimer = attackCooldown;
     }
 
-    /** @return visual representation color */
+    /** @return color of the creature */
     public Rgba getColor() {
         return color;
     }
@@ -279,7 +278,7 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Sets the visual representation color.
+     * Sets the color of the creature.
      *
      * @param color new color value
      */
