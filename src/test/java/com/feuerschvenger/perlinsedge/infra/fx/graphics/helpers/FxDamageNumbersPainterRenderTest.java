@@ -39,13 +39,13 @@ class FxDamageNumbersPainterRenderTest {
 
     @Test
     void aNumberOutsideTheScreenIsSkipped() {
-        assertEquals(0, draw(numbers(DamageNumbers.Kind.ENEMY, 400, 0), 0.1).painted());
-        assertEquals(0, draw(numbers(DamageNumbers.Kind.ENEMY, -400, 0), 0.1).painted());
+        assertEquals(0, draw(numbers(DamageNumbers.Kind.CREATURE, 400, 0), 0.1).painted());
+        assertEquals(0, draw(numbers(DamageNumbers.Kind.CREATURE, -400, 0), 0.1).painted());
     }
 
     @Test
     void aNumberThatHasFadedIsNotDrawn() {
-        assertEquals(0, draw(numbers(DamageNumbers.Kind.ENEMY, 2, 2), DamageNumbers.LIFETIME_SECONDS + 1).painted());
+        assertEquals(0, draw(numbers(DamageNumbers.Kind.CREATURE, 2, 2), DamageNumbers.LIFETIME_SECONDS + 1).painted());
     }
 
     @Test
@@ -55,7 +55,7 @@ class FxDamageNumbersPainterRenderTest {
 
     @Test
     void theNumberRisesAndFadesWithTime() {
-        final DamageNumbers numbers = numbers(DamageNumbers.Kind.ENEMY, 2, 2);
+        final DamageNumbers numbers = numbers(DamageNumbers.Kind.CREATURE, 2, 2);
 
         final CanvasProbe early = draw(numbers, 0.05);
         final CanvasProbe late = draw(numbers, DamageNumbers.LIFETIME_SECONDS * 0.7);
@@ -67,14 +67,14 @@ class FxDamageNumbersPainterRenderTest {
     @Test
     void aResourceNumberStartsHigherThanAnEnemyNumber() {
         final CanvasProbe resource = draw(numbers(DamageNumbers.Kind.RESOURCE, 2, 2), 0.05);
-        final CanvasProbe enemy = draw(numbers(DamageNumbers.Kind.ENEMY, 2, 2), 0.05);
+        final CanvasProbe enemy = draw(numbers(DamageNumbers.Kind.CREATURE, 2, 2), 0.05);
 
         assertTrue(resource.firstPaintedRow() < enemy.firstPaintedRow());
     }
 
     @Test
     void aBiggerZoomDrawsABiggerNumber() {
-        final DamageNumbers numbers = numbers(DamageNumbers.Kind.ENEMY, 2, 2);
+        final DamageNumbers numbers = numbers(DamageNumbers.Kind.CREATURE, 2, 2);
         final FxDamageNumbersPainter.TileProjection zoomed =
                 new FxDamageNumbersPainter.TileProjection(64, 32, 100, 100, 2.0);
 

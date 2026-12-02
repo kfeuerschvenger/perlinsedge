@@ -14,8 +14,8 @@ public final class DamageNumbers {
     public enum Kind {
         /** Damage the player dealt to a resource. */
         RESOURCE,
-        /** Damage the player dealt to an enemy. */
-        ENEMY,
+        /** Damage the player dealt to a creature, a monster or an animal. */
+        CREATURE,
         /** Damage the player took. */
         PLAYER,
         /** Health the player restored. */

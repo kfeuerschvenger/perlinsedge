@@ -28,7 +28,7 @@ class FxDamageNumbersPainterTest {
     @Test
     void resourcesAreWhiteEnemiesYellowThePlayerRedAndHealsGreen() {
         Color white = FxDamageNumbersPainter.color(DamageNumbers.Kind.RESOURCE);
-        Color yellow = FxDamageNumbersPainter.color(DamageNumbers.Kind.ENEMY);
+        Color yellow = FxDamageNumbersPainter.color(DamageNumbers.Kind.CREATURE);
         Color red = FxDamageNumbersPainter.color(DamageNumbers.Kind.PLAYER);
         Color green = FxDamageNumbersPainter.color(DamageNumbers.Kind.HEAL);
 
@@ -41,8 +41,8 @@ class FxDamageNumbersPainterTest {
     @Test
     void aResourceNumberStartsHigherThanAnEntityNumber() {
         assertTrue(FxDamageNumbersPainter.lift(DamageNumbers.Kind.RESOURCE)
-                > FxDamageNumbersPainter.lift(DamageNumbers.Kind.ENEMY));
-        assertEquals(FxDamageNumbersPainter.lift(DamageNumbers.Kind.ENEMY),
+                > FxDamageNumbersPainter.lift(DamageNumbers.Kind.CREATURE));
+        assertEquals(FxDamageNumbersPainter.lift(DamageNumbers.Kind.CREATURE),
                 FxDamageNumbersPainter.lift(DamageNumbers.Kind.PLAYER));
     }
 

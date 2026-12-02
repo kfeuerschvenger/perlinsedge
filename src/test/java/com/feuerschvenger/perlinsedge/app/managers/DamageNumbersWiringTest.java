@@ -57,7 +57,7 @@ class DamageNumbersWiringTest {
         new CombatManager(state).strikeEnemy(slime);
 
         DamageNumbers.Entry entry = only();
-        assertEquals(DamageNumbers.Kind.ENEMY, entry.getKind());
+        assertEquals(DamageNumbers.Kind.CREATURE, entry.getKind());
         assertEquals((int) Math.round(ToolStats.combatDamage(ItemType.SWORD)), entry.getValue());
     }
 
@@ -149,7 +149,7 @@ class DamageNumbersWiringTest {
 
     @Test
     void theNumbersAreClearedWhenTheGameStateIsReset() {
-        state.getDamageNumbers().spawn(DamageNumbers.Kind.ENEMY, 5, 0, 0, state.getGameTime());
+        state.getDamageNumbers().spawn(DamageNumbers.Kind.CREATURE, 5, 0, 0, state.getGameTime());
 
         state.resetGameState();
 

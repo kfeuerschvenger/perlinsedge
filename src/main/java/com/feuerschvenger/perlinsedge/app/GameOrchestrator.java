@@ -3,6 +3,7 @@ package com.feuerschvenger.perlinsedge.app;
 import com.feuerschvenger.perlinsedge.app.managers.BuildingManager;
 import com.feuerschvenger.perlinsedge.app.managers.CombatManager;
 import com.feuerschvenger.perlinsedge.app.managers.ContainerManager;
+import com.feuerschvenger.perlinsedge.app.managers.FaunaDirector;
 import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.app.managers.InteractionManager;
 import com.feuerschvenger.perlinsedge.app.managers.InventoryManager;
@@ -65,6 +66,8 @@ public class GameOrchestrator {
     private final CombatManager combatManager;
     private final InventoryManager inventoryManager;
     private final MapManager mapManager;
+    /** Tops up the animals of the world as the player hunts them. */
+    private final FaunaDirector faunaDirector;
     private final ItemDropManager itemDropManager;
     private final StationManager stationManager;
     private final ItemHotbarManager itemHotbarManager;
@@ -124,6 +127,7 @@ public class GameOrchestrator {
         combatManager = new CombatManager(this.gameState);
         inventoryManager = new InventoryManager(this.gameState, inventoryPanel::updateInventoryDisplay, hintLabel::show);
         mapManager = new MapManager(this.gameState);
+        faunaDirector = new FaunaDirector(this.gameState);
         var resourceManager = new ResourceManager(this.gameState, hintLabel::show);
         itemDropManager = new ItemDropManager(this.gameState, inventoryPanel::updateInventoryDisplay);
         stationManager = new StationManager(this.gameState, itemDropManager);
@@ -162,6 +166,7 @@ public class GameOrchestrator {
         leaveGame();
 
         gameState.resetGameState();
+        faunaDirector.clear();
         AppConfig.getInstance().world().setCurrentMapType(selectedMapType);
 
         var newSeed = seedSource.nextLong();
@@ -169,6 +174,7 @@ public class GameOrchestrator {
 
         playerManager.initializePlayer();
         mapManager.spawnCreatures();
+        faunaDirector.reset();
 
         initializeGameComponents();
         showMapOnMinimap();
@@ -365,6 +371,7 @@ public class GameOrchestrator {
             AppConfig.getInstance().world().setCurrentMapType(request.type());
             playerManager.initializePlayer();
             mapManager.spawnCreatures();
+            faunaDirector.reset();
             showMapOnMinimap();
             centerOnPlayer();
             rebuilt = true;
@@ -375,6 +382,8 @@ public class GameOrchestrator {
                 // The player goes first: whatever is left to repair may throw, and a player on a map it does not
                 // belong to must not survive that
                 gameState.setPlayer(null);
+                // The animals counted for the old world must not be topped up on the new map
+                faunaDirector.clear();
                 repairAfterReplacedMap(request, e);
             }
             throw e;
@@ -455,6 +464,7 @@ public class GameOrchestrator {
         itemDropManager.update();
         stationManager.update(deltaTime);
         combatManager.updateCreatures(deltaTime);
+        faunaDirector.update(deltaTime);
 
         if (gameState.shouldCenterCamera()) {
             centerOnPlayer();
