@@ -28,8 +28,11 @@ public final class AssetPaths {
     /** The sheet with the player frames. */
     public static final String PLAYER_SHEET = BASE + "entities/player.png";
 
+    /** The folder of the sheets and strips of the creatures and the player. */
+    private static final String ENTITIES = BASE + "entities/";
+
     /** The strip with the slime frames. */
-    public static final String SLIME_STRIP = BASE + "entities/slime-1.png";
+    public static final String SLIME_STRIP = ENTITIES + "slime-1.png";
 
     /** The full heart icon. */
     public static final String HEART_FULL = BASE + "gui/heart-full.png";
@@ -93,6 +96,16 @@ public final class AssetPaths {
             map.put(type, art);
         }
         return Map.copyOf(map);
+    }
+
+    /**
+     * Returns the classpath location of a file of the entities folder.
+     *
+     * @param file the file name, for example {@code rabbit.png}
+     * @return the location
+     */
+    public static String entitySheet(String file) {
+        return ENTITIES + file;
     }
 
     /**

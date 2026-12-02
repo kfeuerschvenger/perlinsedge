@@ -20,9 +20,10 @@ REPO = HERE.parent.parent
 DEFAULT_OUT = REPO / "src" / "main" / "resources" / "assets"
 PALETTE_FILE = HERE / "palette.hex"
 
-# Isolated mode leaves the script folder off the import path, and player.py lives next to this file.
+# Isolated mode leaves the script folder off the import path, and player.py and creatures.py live next to this file.
 sys.path.insert(0, str(HERE))
 
+from creatures import build_creature_sheets  # noqa: E402
 from player import build_player_sheet  # noqa: E402
 
 ALPHA_CUTOFF = 128
@@ -210,7 +211,11 @@ def build_entities(raw: Path, out: Path, quant: Quantiser) -> int:
         save(build_slime_strip(load(file, quant)), out / "entities" / file.name)
         count += 1
     save(build_player_sheet(), out / "entities" / "player.png")
-    return count + 1
+    count += 1
+    for name, sheet in build_creature_sheets().items():
+        save(sheet, out / "entities" / f"{name}.png")
+        count += 1
+    return count
 
 
 def main(argv: list[str]) -> int:

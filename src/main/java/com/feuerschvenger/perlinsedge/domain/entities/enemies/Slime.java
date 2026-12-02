@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.entities.enemies;
 
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.AttackProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeMovementStrategy;
@@ -41,8 +42,6 @@ public class Slime extends Enemy {
     // Shared random generator
     private static final Random RANDOM = new Random();
 
-    /** The breath phase of the slime, fixed at spawn, see {@link #getBreathPhase()}. */
-    private final double breathPhase;
     /** The hop of the slime, the same object the base holds as its movement strategy, typed for slime queries. */
     private final SlimeMovementStrategy movement;
     /** The strike of the slime, the same object the base holds as its attack strategy. */
@@ -70,11 +69,11 @@ public class Slime extends Enemy {
 
     /** Builds the slime from its two strategies, which it keeps typed and which must be paired. */
     private Slime(int startX, int startY, SlimeMovementStrategy movement, SlimeAttackStrategy strike) {
-        super(startX, startY, MAX_HEALTH, ATTACK_DAMAGE, ATTACK_COOLDOWN, movement, paired(movement, strike));
+        super(startX, startY, MAX_HEALTH, new AttackProfile(ATTACK_DAMAGE, ATTACK_COOLDOWN), movement,
+                paired(movement, strike), new SlimeBody(movement, strike, breathPhaseAt(startX, startY)));
         this.movement = movement;
         this.strike = strike;
         setColor(selectRandomColor());
-        this.breathPhase = breathPhaseAt(startX, startY);
     }
 
     /** Returns the strike when it reads the jump of the given movement, and refuses it otherwise. */
@@ -112,7 +111,7 @@ public class Slime extends Enemy {
      * @return the phase, from 0 up to but not including 1
      */
     public double getBreathPhase() {
-        return breathPhase;
+        return body().getBreathPhase();
     }
 
     /**
@@ -156,7 +155,7 @@ public class Slime extends Enemy {
      * @return 0 when the slime is not squashing, rising to 1 at the moment of the strike
      */
     public double getWindupProgress() {
-        return strike.getWindupProgress();
+        return body().getWindupProgress();
     }
 
     // ==================================================================

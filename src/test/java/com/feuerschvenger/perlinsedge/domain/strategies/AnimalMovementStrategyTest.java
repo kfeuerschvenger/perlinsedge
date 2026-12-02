@@ -7,6 +7,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingFactory;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Animal;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureAction;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Habitat;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
@@ -227,6 +228,22 @@ class AnimalMovementStrategyTest {
 
         assertTrue(previous >= before + 3.0, "ran " + (previous - before) + " tiles away");
         assertTrue(((AnimalMovementStrategy) rabbit.getMovementStrategy()).isFleeing());
+    }
+
+    @Test
+    void aRabbitRushesWhileItFleesAndNotWhileItRests() {
+        final Player player = new Player(HOME - 2, HOME);
+        final CreatureContext context = context(grass(), player);
+        final Creature rabbit = new Rabbit(HOME, HOME);
+        final var movement = rabbit.getMovementStrategy();
+
+        assertFalse(movement.isRushing(), "at rest");
+        for (int i = 0; i < ONE_SECOND; i++) {
+            rabbit.update(STEP, context);
+        }
+
+        assertTrue(movement.isRushing(), "fleeing");
+        assertEquals(CreatureAction.RUSH, rabbit.getAction());
     }
 
     @Test

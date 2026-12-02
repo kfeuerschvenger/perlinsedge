@@ -1,6 +1,8 @@
 package com.feuerschvenger.perlinsedge.infra.fx.utils;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig.PlayerConfig.SpriteSheetConfig;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Facing;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
@@ -101,6 +103,7 @@ public final class SpriteManager {
 
     private final Map<MapType, Map<ResourceType, List<SpriteMetadata>>> resourceSprites = new EnumMap<>(MapType.class);
     private final Map<String, List<List<Image>>> entitySprites = new HashMap<>();
+    private final Map<Species, List<List<Image>>> creatureFrames = new EnumMap<>(Species.class);
     private final Map<String, List<Image>> tileSprites = new HashMap<>();
     private final Map<ItemType, SpriteMetadata> itemSprites = new EnumMap<>(ItemType.class);
     private final Map<String, Image> decalSprites = new HashMap<>();
@@ -118,6 +121,7 @@ public final class SpriteManager {
         tilePalette = TilePalette.of(tileSprites, waterSprites.get(AssetPaths.WATER_SHEET));
         loadResourceSprites();
         loadEntitySprites();
+        loadCreatureSheets();
         loadItemSprites();
     }
 
@@ -311,6 +315,28 @@ public final class SpriteManager {
         slimeFrames = List.copyOf(frames);
     }
 
+    /**
+     * Loads the frames of every creature sheet, leaving out a species whose art is missing or not a whole sheet. Such
+     * a species is drawn as a circle in the colour its sheet gives it, see {@link CreatureSheet#fallbackColor()}.
+     */
+    private void loadCreatureSheets() {
+        for (CreatureSheet sheet : CreatureSheet.values()) {
+            final String path = AssetPaths.entitySheet(sheet.file());
+            final var image = loadImage(path);
+            if (image == null) {
+                log.warn("No creature sheet at {}, the circle of {} is drawn", path, sheet.species());
+                continue;
+            }
+            final var frames = CreatureFrames.slice(image, sheet.poses());
+            if (frames.isEmpty()) {
+                log.warn("Creature sheet {} is {}x{}, which does not fit {} poses, the stand-in circle is drawn",
+                        path, image.getWidth(), image.getHeight(), sheet.poses());
+            } else {
+                creatureFrames.put(sheet.species(), frames);
+            }
+        }
+    }
+
     /** Loads the icon of every item type, keeping an entry without image for the types that have no art. */
     private void loadItemSprites() {
         List<String> missing = new ArrayList<>();
@@ -484,6 +510,22 @@ public final class SpriteManager {
         }
         List<Image> rowFrames = frames.get(row);
         return (col >= 0 && col < rowFrames.size()) ? rowFrames.get(col) : null;
+    }
+
+    /**
+     * Retrieves the frame of a creature in a pose and facing.
+     *
+     * @param species the species
+     * @param row     the pose row, see {@link CreatureSheet#row}
+     * @param facing  the way the creature looks on screen
+     * @return the frame, or null when the species has no sheet
+     */
+    public Image getCreatureFrame(Species species, int row, Facing facing) {
+        final var frames = creatureFrames.get(species);
+        if (frames == null || row < 0 || row >= frames.size()) {
+            return null;
+        }
+        return frames.get(row).get(facing.ordinal());
     }
 
     /**

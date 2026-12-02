@@ -14,6 +14,10 @@ import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
  */
 public abstract class Creature extends Entity {
     private static final Rgba DEFAULT_COLOR = Rgba.MAGENTA;
+    /** Grace time before a creature that stopped counts as still, so a pause of one tick is not a stop. */
+    private static final double MOVE_HOLD_SECONDS = 0.15;
+    /** How long after a blow the creature counts as striking, in seconds. */
+    private static final double STRIKE_HOLD_SECONDS = 0.4;
 
     protected Rgba color;
     protected double attackDamage;
@@ -21,9 +25,17 @@ public abstract class Creature extends Entity {
     protected double attackTimer;
     protected final CreatureMovementStrategy movementStrategy;
     protected final CreatureAttackStrategy attackStrategy;
+    /** The way the creature faces, taken from its last step. */
+    private Facing facing = Facing.DOWN_RIGHT;
+    /** Seconds since the creature last took a step. */
+    private double secondsSinceMoved = MOVE_HOLD_SECONDS;
+    /** How far the creature has walked since it was created, in tiles. */
+    private double distanceWalked;
+    /** The windup, the breath and the hop of the creature. */
+    private final CreatureBody body;
 
     /**
-     * Creates a creature.
+     * Creates a creature with the still body.
      *
      * @param startX           initial x-coordinate (tile position)
      * @param startY           initial y-coordinate (tile position)
@@ -35,9 +47,28 @@ public abstract class Creature extends Entity {
      */
     protected Creature(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
                        CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy) {
+        this(startX, startY, maxHealth, new AttackProfile(attackDamage, attackCooldown), movementStrategy,
+                attackStrategy, CreatureBody.still());
+    }
+
+    /**
+     * Creates a creature with a body of its own.
+     *
+     * @param startX           initial x-coordinate (tile position)
+     * @param startY           initial y-coordinate (tile position)
+     * @param maxHealth        maximum health points
+     * @param attack           base damage and time between attacks
+     * @param movementStrategy movement behaviour
+     * @param attackStrategy   attack behaviour
+     * @param body             the windup, the breath and the hop of the creature
+     */
+    protected Creature(int startX, int startY, double maxHealth, AttackProfile attack,
+                       CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy,
+                       CreatureBody body) {
         super(startX, startY, maxHealth);
-        this.attackDamage = attackDamage;
-        this.attackCooldown = attackCooldown;
+        this.body = body;
+        this.attackDamage = attack.damage();
+        this.attackCooldown = attack.cooldown();
         this.attackTimer = 0.0;
         this.movementStrategy = movementStrategy;
         this.attackStrategy = attackStrategy;
@@ -71,10 +102,79 @@ public abstract class Creature extends Entity {
         final var occupancy = context.occupancy();
         updateAttackCooldown(deltaTime);
         occupancy.sync(this);
+        final double fromX = posX;
+        final double fromY = posY;
         movementStrategy.updateMovement(this, deltaTime, context);
+        recordMotion(posX - fromX, posY - fromY, deltaTime);
         occupancy.sync(this);
         attackStrategy.updateAttack(this, deltaTime, context);
         afterUpdate(context.player());
+    }
+
+    /** Remembers the step of this update: the way the creature faces, how far it has walked, when it last moved. */
+    private void recordMotion(double stepX, double stepY, double deltaTime) {
+        final double length = Math.hypot(stepX, stepY);
+        if (length > 0.0) {
+            facing = Facing.after(facing, stepX, stepY);
+            distanceWalked += length;
+            secondsSinceMoved = 0.0;
+        } else {
+            secondsSinceMoved += deltaTime;
+        }
+    }
+
+    /**
+     * Gives the way the creature faces: the way of its last step, or the way it was built facing before it has moved.
+     *
+     * @return the facing
+     */
+    public Facing getFacing() {
+        return facing;
+    }
+
+    /**
+     * Gives how far the creature has walked since it was created, summing the length of every step it has taken.
+     *
+     * @return the distance in tiles
+     */
+    public double getDistanceWalked() {
+        return distanceWalked;
+    }
+
+    /**
+     * Gives what the creature is doing, from its own state: a blow struck in the last moments comes first, then a
+     * creature that is on the move, which hurries when its movement says so, and otherwise it stands.
+     *
+     * @return the action
+     */
+    public final CreatureAction getAction() {
+        if (isStriking()) {
+            return CreatureAction.STRIKE;
+        }
+        if (secondsSinceMoved >= MOVE_HOLD_SECONDS) {
+            return CreatureAction.IDLE;
+        }
+        return movementStrategy.isRushing() ? CreatureAction.RUSH : CreatureAction.MOVE;
+    }
+
+    /**
+     * Gives the state of the body of the creature: its windup, its breath and its hop. A creature whose body does
+     * none of this has the still body.
+     *
+     * @return the body
+     */
+    public final CreatureBody body() {
+        return body;
+    }
+
+    /**
+     * True while the cooldown of a creature that fights is running and still in the first moments after a strike. The
+     * strike counts for no longer than the cooldown lasts, so a creature that strikes more often than the hold time
+     * is not striking for ever.
+     */
+    private boolean isStriking() {
+        final double holdSeconds = Math.min(STRIKE_HOLD_SECONDS, attackCooldown);
+        return attackTimer > 0 && attackTimer > attackCooldown - holdSeconds;
     }
 
     /**
@@ -147,7 +247,7 @@ public abstract class Creature extends Entity {
         attackTimer = attackCooldown;
     }
 
-    /** @return visual representation color */
+    /** @return color of the creature */
     public Rgba getColor() {
         return color;
     }
@@ -178,7 +278,7 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Sets the visual representation color.
+     * Sets the color of the creature.
      *
      * @param color new color value
      */

@@ -4,7 +4,6 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Animal;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.AnimalMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
-import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 /**
  * A small animal that never leaves the water's edge and runs only when the player is very close.
@@ -12,8 +11,6 @@ import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
  * shared {@link AnimalMovementStrategy}, with the numbers and the habitat of {@link Species#FROG}.
  */
 public class Frog extends Animal {
-    /** The colour of the circle a frog is drawn as while it has no sprite. */
-    private static final Rgba PLACEHOLDER_COLOUR = Rgba.LIME_GREEN;
 
     /**
      * Creates a frog that rests on a tile, which is also the home it wanders around.
@@ -36,6 +33,5 @@ public class Frog extends Animal {
     public Frog(int startX, int startY, int spawnIndex) {
         super(startX, startY, Species.FROG, new AnimalMovementStrategy(Species.FROG, startX, startY,
                 SpawnSeed.of(startX, startY, spawnIndex, SpawnSeed.Purpose.WANDER)));
-        setColor(PLACEHOLDER_COLOUR);
     }
 }

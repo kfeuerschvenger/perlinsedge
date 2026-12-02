@@ -29,4 +29,14 @@ public interface CreatureMovementStrategy {
     default void onHurt(Creature self, Entity source) {
         // No reaction by default
     }
+
+    /**
+     * Tells whether the creature is on the move at its fastest, running away or charging. It is false by default, for
+     * a strategy that has one pace.
+     *
+     * @return true while the creature hurries
+     */
+    default boolean isRushing() {
+        return false;
+    }
 }

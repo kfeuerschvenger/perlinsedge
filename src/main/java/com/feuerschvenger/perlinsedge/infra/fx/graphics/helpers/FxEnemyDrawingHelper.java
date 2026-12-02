@@ -2,17 +2,16 @@ package com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureBody;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeMovementStrategy;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ShadowList;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ZoomSteps;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SilhouetteSprites;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteLayout;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteManager;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
-import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
-import javafx.scene.paint.Color;
 
 import java.util.function.IntFunction;
 
@@ -29,9 +28,6 @@ public final class FxEnemyDrawingHelper {
     private static final AppConfig CONFIG = AppConfig.getInstance();
     private static final double BASE_SLIME_SIZE = 20.0;
     private static final double HALF = 0.5;
-    /** Diameter of the circle drawn for an enemy without art, in pixels at zoom 1. */
-    private static final double GENERIC_ENEMY_SIZE = 30.0;
-    private static final double GENERIC_SHADOW_FRACTION = 0.8;
 
     private FxEnemyDrawingHelper() {} // Prevent instantiation
 
@@ -42,20 +38,20 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX Tile's top vertex X coordinate
      * @param tileTopY Tile's top vertex Y coordinate
      * @param zoom Current zoom factor
-     * @param slime Slime entity to render
+     * @param slime a creature with a slime body
      * @param gameTime the game clock in seconds, which drives the breathing of a slime that stands still
      */
-    public static void drawSlime(GraphicsContext gc, double tileTopX, double tileTopY, double zoom, Slime slime,
+    public static void drawSlime(GraphicsContext gc, double tileTopX, double tileTopY, double zoom, Creature slime,
                                  double gameTime) {
         // Pre-calculate base position and size
         final double halfTileHeight = CONFIG.graphics().getTileHalfHeight() * zoom;
         // Use slime.getRenderOffsetY() to correctly position based on its internal jump state
         final double baseDrawY = tileTopY + (halfTileHeight * 1.5) + slime.getRenderOffsetY();
 
-        final SlimeMovementStrategy slimeMove = movementOf(slime);
-        final boolean jumping = slimeMove.isJumping();
-        final Image frame = SpriteManager.getInstance().getSlimeFrame(
-                SpriteLayout.slimeFrame(jumping, slimeMove.getJumpPhase()));
+        final var body = slime.body();
+        final var jumping = body.isJumping();
+        final var frame = SpriteManager.getInstance().getSlimeFrame(
+                SpriteLayout.slimeFrame(jumping, body.getJumpPhase()));
 
         if (frame != null) {
             // The sprite rests on the point the oval is centred on, whole pixels
@@ -69,7 +65,7 @@ public final class FxEnemyDrawingHelper {
         }
 
         final double slimeSize = BASE_SLIME_SIZE * zoom;
-        drawSlimeBody(gc, tileTopX, baseDrawY, slimeSize, slime, slimeMove);
+        drawSlimeBody(gc, tileTopX, baseDrawY, slimeSize, slime, body);
     }
 
     /**
@@ -80,10 +76,10 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX  tile's top vertex X coordinate
      * @param tileTopY  tile's top vertex Y coordinate
      * @param zoom      current zoom factor
-     * @param slime     the slime
+     * @param slime     a creature with a slime body
      * @param gameTime  the game clock in seconds, which drives the breathing of a slime that stands still
      */
-    public static void addSlimeShadow(ShadowList shadows, double tileTopX, double tileTopY, double zoom, Slime slime,
+    public static void addSlimeShadow(ShadowList shadows, double tileTopX, double tileTopY, double zoom, Creature slime,
                                       double gameTime) {
         addSlimeShadow(shadows, tileTopX, tileTopY, zoom, slime, gameTime, SpriteManager.getInstance()::getSlimeFrame);
     }
@@ -97,21 +93,21 @@ public final class FxEnemyDrawingHelper {
      * @param tileTopX  tile's top vertex X coordinate
      * @param tileTopY  tile's top vertex Y coordinate
      * @param zoom      current zoom factor
-     * @param slime     the slime
+     * @param slime     a creature with a slime body
      * @param gameTime  the game clock in seconds
      * @param frames    gives the image of a slime frame, null when there is none, see {@link SpriteLayout#slimeFrame}
      */
-    static void addSlimeShadow(ShadowList shadows, double tileTopX, double tileTopY, double zoom, Slime slime,
+    static void addSlimeShadow(ShadowList shadows, double tileTopX, double tileTopY, double zoom, Creature slime,
                                double gameTime, IntFunction<Image> frames) {
         final double halfTileHeight = CONFIG.graphics().getTileHalfHeight() * zoom;
         final double baseDrawY = tileTopY + (halfTileHeight * 1.5) + slime.getRenderOffsetY();
-        final SlimeMovementStrategy slimeMove = movementOf(slime);
-        final boolean jumping = slimeMove.isJumping();
+        final var body = slime.body();
+        final var jumping = body.isJumping();
         // Height above the resting position, which is where the shadow stays
         final double jumpHeight = jumping
-                ? Math.sin(slimeMove.getJumpPhase() * Math.PI) * SlimeMovementStrategy.JUMP_HEIGHT_FACTOR : 0.0;
+                ? Math.sin(body.getJumpPhase() * Math.PI) * SlimeMovementStrategy.JUMP_HEIGHT_FACTOR : 0.0;
         final double scale = ZoomSteps.integerArtScale(zoom);
-        final Image frame = frames.apply(SpriteLayout.slimeFrame(jumping, slimeMove.getJumpPhase()));
+        final Image frame = frames.apply(SpriteLayout.slimeFrame(jumping, body.getJumpPhase()));
         final double fade = SlimeShadow.opacity(jumpHeight, SlimeMovementStrategy.JUMP_HEIGHT_FACTOR);
         if (frame != null) {
             // The body is drawn at whole screen pixels, and the shadow is anchored and shaped from that same size
@@ -137,19 +133,6 @@ public final class FxEnemyDrawingHelper {
     }
 
     /**
-     * Adds the ground shadow of an enemy drawn as a generic circle, centred under the circle.
-     *
-     * @param shadows the shadows of the frame
-     * @param screenX screen X of the enemy
-     * @param screenY screen Y of the enemy
-     * @param zoom    current zoom factor
-     */
-    public static void addGenericShadow(ShadowList shadows, double screenX, double screenY, double zoom) {
-        final double size = GENERIC_ENEMY_SIZE * zoom;
-        shadows.add(screenX, screenY + size * HALF, size * GENERIC_SHADOW_FRACTION / ZoomSteps.integerArtScale(zoom), 1.0);
-    }
-
-    /**
      * Returns the size a slime frame is drawn at along one axis, in whole screen pixels.
      *
      * @param frameSize the size of the frame in art pixels along the axis
@@ -162,32 +145,31 @@ public final class FxEnemyDrawingHelper {
     }
 
     /** Returns how wide a slime that stands still is drawn: breathing, or spread by the squash before a strike. */
-    private static double restingWidthFactor(Slime slime, double gameTime) {
-        return SlimeSquash.width(slime.getWindupProgress(), SlimeSquash.breath(gameTime, slime.getBreathPhase()));
+    private static double restingWidthFactor(Creature slime, double gameTime) {
+        final var body = slime.body();
+        return SlimeSquash.width(body.getWindupProgress(),
+                SlimeSquash.breath(gameTime, body.getBreathPhase()));
     }
 
     /** Returns how tall a slime that stands still is drawn: breathing, or squashed before a strike. */
-    private static double restingHeightFactor(Slime slime, double gameTime) {
-        return SlimeSquash.height(slime.getWindupProgress(), SlimeSquash.breath(gameTime, slime.getBreathPhase()));
-    }
-
-    /** Returns the slime movement strategy of a slime. */
-    private static SlimeMovementStrategy movementOf(Slime slime) {
-        return slime.getMovementStrategy();
+    private static double restingHeightFactor(Creature slime, double gameTime) {
+        final var body = slime.body();
+        return SlimeSquash.height(body.getWindupProgress(),
+                SlimeSquash.breath(gameTime, body.getBreathPhase()));
     }
 
     /**
      * Renders the slime body with dynamic shape based on movement state.
-     * @param slimeMove The SlimeMovementStrategy instance to get jump state and phase.
+     * @param body The body of the slime, which tells whether it is in the air and how far the hop has gone.
      */
     private static void drawSlimeBody(GraphicsContext gc, double centerX, double centerY,
-                                      double size, Slime slime, SlimeMovementStrategy slimeMove) {
+                                      double size, Creature slime, CreatureBody body) {
         double width;
         double height;
 
-        if (slimeMove.isJumping()) {
+        if (body.isJumping()) {
             // Dynamic squash/stretch during jumps
-            final double jumpPhase = slimeMove.getJumpPhase();
+            final double jumpPhase = body.getJumpPhase();
             final double scaleFactor = 1.0 + Math.sin(jumpPhase * Math.PI) * JUMP_SCALE_FACTOR;
             width = size * scaleFactor;
             height = size / scaleFactor;
@@ -205,23 +187,4 @@ public final class FxEnemyDrawingHelper {
         gc.setFill(FxColors.toFx(slime.getColor()));
         gc.fillOval(bodyX, bodyY, width, height);
     }
-
-    /**
-     * Draws a generic enemy as a fallback or for unhandled enemy types.
-     * @param gc GraphicsContext to render on.
-     * @param screenX Screen X coordinate for drawing.
-     * @param screenY Screen Y coordinate for drawing.
-     * @param zoom Current zoom factor.
-     * @param creature The creature to draw.
-     */
-    public static void drawGenericEnemy(GraphicsContext gc, double screenX, double screenY, double zoom,
-                                        Creature creature) {
-        double size = GENERIC_ENEMY_SIZE * zoom;
-        gc.setFill(FxColors.toFx(creature.getColor()));
-        gc.setStroke(Color.BLACK);
-        gc.setLineWidth(1 * zoom);
-        gc.fillOval(screenX - size * HALF, screenY - size * HALF, size, size);
-        gc.strokeOval(screenX - size * HALF, screenY - size * HALF, size, size);
-    }
-
 }

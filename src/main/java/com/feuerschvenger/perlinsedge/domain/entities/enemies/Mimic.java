@@ -4,7 +4,6 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.MimicAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.MimicMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
-import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 /**
  * Represents a Mimic enemy that disguises itself as a chest until activated.
@@ -20,7 +19,6 @@ public class Mimic extends Enemy {
     private static final double ATTACK_COOLDOWN = 2.0;
 
     private static final double RENDER_OFFSET_Y = -4.0; // Closer to ground for chest-like appearance
-    private static final Rgba BASE_COLOR = Rgba.BROWN.darker();
 
     // ==================================================================
     //  Constructor
@@ -47,7 +45,6 @@ public class Mimic extends Enemy {
                 movement,
                 new MimicAttackStrategy(movement)
         );
-        this.setColor(BASE_COLOR);
     }
 
     // ==================================================================

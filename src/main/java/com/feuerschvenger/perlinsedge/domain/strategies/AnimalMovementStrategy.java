@@ -143,6 +143,12 @@ public class AnimalMovementStrategy implements CreatureMovementStrategy {
         return state == State.FLEE;
     }
 
+    /** An animal hurries while it flees. */
+    @Override
+    public boolean isRushing() {
+        return isFleeing();
+    }
+
     /** @return the pace of the animal in its current state, in tiles per second */
     private double pace() {
         return state == State.FLEE ? speeds.run() : speeds.wander();

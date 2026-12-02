@@ -18,6 +18,7 @@ flowchart LR
   P[player.py] --> O
   I[items.py] --> O
   B[buildings.py] --> O
+  K[creatures.py] --> O
   Q --> G[hearts]
   L[tiles.py] --> O[src/main/resources/assets]
   T[trees.py] --> O
@@ -75,6 +76,25 @@ Every sprite is 32 px wide, all orientations of one piece share one height (20 t
 
 `--preview <file>` renders every sprite at 3x on grass green and on water blue with labels, `--placed <file>` renders a map with a fence ring (a corner, a T and two gates composed from the parts) and a 3 tile bridge, and `--orient <file>` renders every 4 way piece in its 4 orientations. None of them writes assets.
 
+## Creatures drawn by script
+
+```bash
+python -I -B tools/pixelart/creatures.py <out dir> [preview dir]
+```
+
+`creatures.py` draws the sheets of the skeleton, mimic, boar, rabbit, duck and frog with no raw input, and `build.py` writes them to `assets/entities/<name>.png` with the player sheet. The slime keeps its raw strip. Every sheet has two columns, the creature from the front (facing down and to the right on screen) and from behind (facing up and to the right), and one row for each pose. The game mirrors both columns once, when it loads the sheet, for the two left facing directions, so one sheet holds every facing. Figures are built from ellipses, rectangles and small character maps, with a light upper left edge, a dark underside and the shared dark outline, in colours of `palette.hex`: the script stops when a pixel is not on the palette. A cell is drawn at the art scale of the game, which is 2 screen pixels per art pixel at zoom 1, so the player (16x24) is half a tile wide and a tile and a half tall, and the creatures are sized against it.
+
+| Sheet | Cell | Rows, top to bottom |
+|---|---|---|
+| `skeleton.png` | 16x24 | idle, walk a, walk b, attack with the bow drawn |
+| `mimic.png` | 20x16 | closed idle, hop, open bite |
+| `boar.png` | 24x16 | idle, walk a, walk b, charge |
+| `rabbit.png` | 12x10 | idle, hop a, hop b |
+| `duck.png` | 12x10 | idle on land, swim, flap |
+| `frog.png` | 10x8 | idle, hop |
+
+The game picks the row from what the creature is doing, see `CreatureSheet`: the walk and hop rows alternate with the distance walked, the duck shows its swim row on a water tile and its flap row while it flees, and the boar shows its charge row while it chases. A sheet that is missing, or whose size is not a whole number of cells, leaves its species drawn as a circle in the colour set for it in `CreatureSheet`, and logs a warning. The optional preview folder gets each sheet at 8x over grass green.
+
 ## Raw layout
 
 | Raw input | Output |
@@ -83,6 +103,7 @@ Every sprite is 32 px wide, all orientations of one piece share one height (20 t
 | `gui/heart-full.png`, `heart-half.png` | `assets/gui/`, plus a derived `heart-empty.png` when no raw one exists |
 | `entities/slime-<n>.png` | `assets/entities/slime-<n>.png`, a 6 frame strip |
 | none, drawn by `player.py` | `assets/entities/player.png`, a 128x72 sheet |
+| none, drawn by `creatures.py` | `assets/entities/<creature>.png`, a two column sheet for each creature but the slime |
 
 The game picks up any variant number it finds, so adding `willow-2.png` or a second tile variant `grass-2.png` needs no code change.
 

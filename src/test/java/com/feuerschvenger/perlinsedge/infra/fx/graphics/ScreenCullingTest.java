@@ -43,4 +43,29 @@ class ScreenCullingTest {
         assertFalse(visible(-margin));
         assertFalse(visible(-margin - 1));
     }
+
+    private static boolean creatureVisible(double screenX, double screenY) {
+        return ScreenCulling.isCreatureVisible(screenX, screenY, TILE_WIDTH, TILE_HEIGHT, 800, 600);
+    }
+
+    @Test
+    void aCreatureInsideTheViewIsKeptAndOneFarOutsideIsSkippedOnEverySide() {
+        assertTrue(creatureVisible(400, 300));
+        assertFalse(creatureVisible(-1000, 300));
+        assertFalse(creatureVisible(2000, 300));
+        assertFalse(creatureVisible(400, -1000));
+        assertFalse(creatureVisible(400, 2000));
+    }
+
+    @Test
+    void theMarginAroundTheViewIsExactlyOneTileOnEverySide() {
+        assertTrue(creatureVisible(-TILE_WIDTH, 300));
+        assertFalse(creatureVisible(-TILE_WIDTH - 1, 300));
+        assertTrue(creatureVisible(800 + TILE_WIDTH, 300));
+        assertFalse(creatureVisible(800 + TILE_WIDTH + 1, 300));
+        assertTrue(creatureVisible(400, -TILE_HEIGHT));
+        assertFalse(creatureVisible(400, -TILE_HEIGHT - 1));
+        assertTrue(creatureVisible(400, 600 + TILE_HEIGHT));
+        assertFalse(creatureVisible(400, 600 + TILE_HEIGHT + 1));
+    }
 }
