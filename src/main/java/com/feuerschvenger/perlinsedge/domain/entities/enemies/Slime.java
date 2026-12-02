@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.entities.enemies;
 
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.AttackProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeMovementStrategy;
@@ -68,8 +69,8 @@ public class Slime extends Enemy {
 
     /** Builds the slime from its two strategies, which it keeps typed and which must be paired. */
     private Slime(int startX, int startY, SlimeMovementStrategy movement, SlimeAttackStrategy strike) {
-        super(startX, startY, MAX_HEALTH, ATTACK_DAMAGE, ATTACK_COOLDOWN, movement, paired(movement, strike),
-                new SlimeBody(movement, strike, breathPhaseAt(startX, startY)));
+        super(startX, startY, MAX_HEALTH, new AttackProfile(ATTACK_DAMAGE, ATTACK_COOLDOWN), movement,
+                paired(movement, strike), new SlimeBody(movement, strike, breathPhaseAt(startX, startY)));
         this.movement = movement;
         this.strike = strike;
         setColor(selectRandomColor());

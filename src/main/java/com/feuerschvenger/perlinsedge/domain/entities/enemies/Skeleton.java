@@ -6,7 +6,6 @@ import com.feuerschvenger.perlinsedge.domain.strategies.CreatureMovementStrategy
 import com.feuerschvenger.perlinsedge.domain.strategies.SkeletonAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SkeletonMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
-import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 /**
  * Represents a Skeleton enemy that fights in melee. A skeleton stands still until the player comes within its aggro
@@ -20,7 +19,6 @@ public class Skeleton extends Enemy {
     private static final double MAX_HEALTH = Species.SKELETON.maxHealth();
     private static final double ATTACK_DAMAGE = 8.0;
     private static final double ATTACK_COOLDOWN = 3.0;
-    private static final Rgba BONE_COLOR = Rgba.rgb(226, 220, 200);
 
     // ==================================================================
     //  Constructors
@@ -65,7 +63,6 @@ public class Skeleton extends Enemy {
     public Skeleton(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
                     CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy) {
         super(startX, startY, maxHealth, attackDamage, attackCooldown, movementStrategy, attackStrategy);
-        setColor(BONE_COLOR);
     }
 
     // ==================================================================
