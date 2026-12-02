@@ -31,6 +31,7 @@ public class MapManager {
 
     // Dependencies
     private final GameStateManager gameState;
+    /** Generates the maps. */
     private final MapGenerator mapGenerator;
     // State
     @Getter

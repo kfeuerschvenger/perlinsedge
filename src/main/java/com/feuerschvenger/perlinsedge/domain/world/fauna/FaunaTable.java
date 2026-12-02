@@ -13,55 +13,84 @@ import java.util.List;
  * outside the generation pipeline, because animals are runtime entities and the pipeline works on tile arrays.
  */
 public final class FaunaTable {
-    // Dense forest
+    /** Rabbits per 100 000 tiles on a dense forest. */
     private static final int DENSE_FOREST_RABBITS = 40;
+    /** Boars per 100 000 tiles on a dense forest. */
     private static final int DENSE_FOREST_BOARS = 22;
+    /** Ducks per 100 000 tiles on a dense forest. */
     private static final int DENSE_FOREST_DUCKS = 6;
+    /** Frogs per 100 000 tiles on a dense forest. */
     private static final int DENSE_FOREST_FROGS = 10;
-    // Swamp
+    /** Rabbits per 100 000 tiles on a swamp. */
     private static final int SWAMP_RABBITS = 10;
+    /** Boars per 100 000 tiles on a swamp. */
     private static final int SWAMP_BOARS = 8;
+    /** Ducks per 100 000 tiles on a swamp. */
     private static final int SWAMP_DUCKS = 25;
+    /** Frogs per 100 000 tiles on a swamp. */
     private static final int SWAMP_FROGS = 45;
-    // Islands
+    /** Rabbits per 100 000 tiles on islands. */
     private static final int ISLANDS_RABBITS = 30;
+    /** Boars per 100 000 tiles on islands. */
     private static final int ISLANDS_BOARS = 8;
+    /** Ducks per 100 000 tiles on islands. */
     private static final int ISLANDS_DUCKS = 25;
-    // Desert
+    /** Rabbits per 100 000 tiles on a desert. */
     private static final int DESERT_RABBITS = 25;
+    /** Boars per 100 000 tiles on a desert. */
     private static final int DESERT_BOARS = 4;
+    /** Ducks per 100 000 tiles on a desert. */
     private static final int DESERT_DUCKS = 6;
-    // Tundra
+    /** Rabbits per 100 000 tiles on a tundra. */
     private static final int TUNDRA_RABBITS = 30;
+    /** Boars per 100 000 tiles on a tundra. */
     private static final int TUNDRA_BOARS = 12;
-    // Rivers
+    /** Rabbits per 100 000 tiles on rivers. */
     private static final int RIVERS_RABBITS = 30;
+    /** Boars per 100 000 tiles on rivers. */
     private static final int RIVERS_BOARS = 15;
+    /** Ducks per 100 000 tiles on rivers. */
     private static final int RIVERS_DUCKS = 25;
+    /** Frogs per 100 000 tiles on rivers. */
     private static final int RIVERS_FROGS = 15;
-    // Mediterranean
+    /** Rabbits per 100 000 tiles on a Mediterranean map. */
     private static final int MEDITERRANEAN_RABBITS = 35;
+    /** Boars per 100 000 tiles on a Mediterranean map. */
     private static final int MEDITERRANEAN_BOARS = 15;
+    /** Ducks per 100 000 tiles on a Mediterranean map. */
     private static final int MEDITERRANEAN_DUCKS = 10;
+    /** Frogs per 100 000 tiles on a Mediterranean map. */
     private static final int MEDITERRANEAN_FROGS = 8;
-    // Mountainous
+    /** Rabbits per 100 000 tiles on a mountainous map. */
     private static final int MOUNTAINOUS_RABBITS = 25;
+    /** Boars per 100 000 tiles on a mountainous map. */
     private static final int MOUNTAINOUS_BOARS = 10;
     /** The density of a species a map type does not hold. */
     private static final int NONE = 0;
 
+    /** The densities of a dense forest. */
     private static final FaunaRow DENSE_FOREST = new FaunaRow(DENSE_FOREST_RABBITS, DENSE_FOREST_BOARS,
             DENSE_FOREST_DUCKS, DENSE_FOREST_FROGS);
+    /** The densities of a swamp. */
     private static final FaunaRow SWAMP = new FaunaRow(SWAMP_RABBITS, SWAMP_BOARS, SWAMP_DUCKS, SWAMP_FROGS);
+    /** The densities of islands. */
     private static final FaunaRow ISLANDS = new FaunaRow(ISLANDS_RABBITS, ISLANDS_BOARS, ISLANDS_DUCKS, NONE);
+    /** The densities of a desert. */
     private static final FaunaRow DESERT = new FaunaRow(DESERT_RABBITS, DESERT_BOARS, DESERT_DUCKS, NONE);
+    /** The densities of a tundra. */
     private static final FaunaRow TUNDRA = new FaunaRow(TUNDRA_RABBITS, TUNDRA_BOARS, NONE, NONE);
+    /** The densities of rivers. */
     private static final FaunaRow RIVERS = new FaunaRow(RIVERS_RABBITS, RIVERS_BOARS, RIVERS_DUCKS, RIVERS_FROGS);
+    /** The densities of a Mediterranean map. */
     private static final FaunaRow MEDITERRANEAN = new FaunaRow(MEDITERRANEAN_RABBITS, MEDITERRANEAN_BOARS,
             MEDITERRANEAN_DUCKS, MEDITERRANEAN_FROGS);
+    /** The densities of a mountainous map. */
     private static final FaunaRow MOUNTAINOUS = new FaunaRow(MOUNTAINOUS_RABBITS, MOUNTAINOUS_BOARS, NONE, NONE);
 
-    /** The animal species in the order they spawn, which also fixes how the seeds of the species are salted. */
+    /**
+     * The animal species in the order they spawn. The order only decides which species is served first on a tie; the
+     * seed of each species is salted by the species itself, so reordering the list does not change any placement.
+     */
     private static final List<Species> ANIMALS = List.of(Species.RABBIT, Species.BOAR, Species.DUCK, Species.FROG);
 
     /** Not instantiable: the table is read through its static methods. */

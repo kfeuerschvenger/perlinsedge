@@ -15,9 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Killing an animal drops the meat and leather of its species and shows a creature damage number. */
 class AnimalKillTest {
+    /** The seed of the world the drops follow from. */
     private static final long WORLD_SEED = 5L;
 
+    /** The game state of the test world. */
     private GameStateManager state;
+    /** The combat manager under test. */
     private CombatManager combat;
 
     @BeforeEach

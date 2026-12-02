@@ -34,7 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link InvariantRunner}.
  */
 class FaunaInvariantsTest {
+    /** The side of the smaller test map, in tiles. */
     private static final int SIZE = 150;
+    /** The side of the larger test map, in tiles, which is the default size. */
     private static final int BIG_SIZE = 300;
     /** The share of the table count a species must reach where its habitat has room for it. */
     private static final double MIN_SHARE = 0.8;
@@ -141,13 +143,23 @@ class FaunaInvariantsTest {
     }
 
     @Test
-    void theStartingAnimalsOfTheDefaultMapNeverPassEightyInTotal() {
+    void theStartingAnimalsOfTheDefaultMapNeverPassTheTableTotalOfTheType() {
         final var source = MapSource.current();
         for (var type : MapType.values()) {
             final var spec = new MapSpec(type, FixedSeeds.ALL.get(0), BIG_SIZE);
 
-            assertTrue(animalsOf(source.generate(spec), spec).size() <= 80, type + " starts with too many animals");
+            assertTrue(animalsOf(source.generate(spec), spec).size() <= tableTotal(type, BIG_SIZE),
+                    type + " starts with too many animals");
         }
+    }
+
+    /** Sums the table counts of every animal species of a map type at a size, scaled to the area. */
+    private static int tableTotal(MapType type, int size) {
+        var total = 0;
+        for (var species : FaunaTable.animals()) {
+            total += FaunaTable.countFor(type, species, size, size);
+        }
+        return total;
     }
 
     /** Lists the species and the tile of every creature in placement order, so two worlds compare by value. */

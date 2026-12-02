@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The keep out disc: closer than the radius is inside, exactly the radius away is allowed. */
 class KeepOutTest {
+    /** A disc of five tiles around the tile 10, 10. */
     private static final KeepOut DISC = new KeepOut(10, 10, 5.0);
 
     @Test

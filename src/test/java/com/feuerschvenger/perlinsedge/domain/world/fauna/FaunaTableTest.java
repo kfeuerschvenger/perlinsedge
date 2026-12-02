@@ -13,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The fauna table: the densities of every map type, how they scale to the area and which species it holds. */
 class FaunaTableTest {
+    /** The side of a default map, in tiles. */
     private static final int DEFAULT_SIDE = 300;
+    /** The side of a map with a quarter of the area of a default one, in tiles. */
     private static final int HALF_SIDE = 150;
     /** The share of the area a quarter-size map has, which a density must follow. */
     private static final int QUARTER = 4;
