@@ -11,13 +11,17 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 
 /**
- * Places creatures on a map from a seed, for the monsters and the animals alike. Each call scans the map once for the
- * tiles of the habitat of the species that are free and outside a keep out disc, shuffles only as many of them as it
- * needs with a partial Fisher-Yates, and builds a creature on each tile it took. The same world seed, species and spawn
+ * Places creatures on a map from a seed, for the monsters and the animals alike. The tiles of the habitat of a species
+ * are found once and kept. A call to {@link #spawn} takes the ones that are free and outside a keep out disc, shuffles
+ * only as many of them as it needs with a partial Fisher-Yates, and builds a creature on each tile it took; a call to
+ * {@link #spawnOne} places a single creature with no scan and no allocation. The same world seed, species and spawn
  * index give the same tiles on every run, and the work is linear in the size of the map: there is no rejection loop, so
  * a habitat that is too small ends in fewer creatures rather than in a long search.
  */
@@ -28,9 +32,18 @@ public final class FaunaSpawner {
     /** The four neighbours of a tile that share an edge with it, as [dx, dy] pairs. */
     private static final int[][] CARDINALS = IsometricUtils.cardinalDirections();
 
+    /** The map the creatures are placed on. */
     private final TileMap map;
+    /** The tiles held by the creatures already on the map. */
     private final CreatureOccupancy occupancy;
+    /** The seed of the world, which every shuffle derives from. */
     private final long worldSeed;
+    /**
+     * The tiles of the habitat of each species that have room to move, as {@code y * width + x} in scan order, found
+     * once per species and kept for the life of the spawner: the terrain does not change, so only the occupancy and
+     * the keep out are checked when a creature is placed.
+     */
+    private final Map<Species, int[]> habitatTiles = new EnumMap<>(Species.class);
 
     /**
      * Creates a spawner for a map.
@@ -74,7 +87,7 @@ public final class FaunaSpawner {
         if (count <= 0) {
             return new ArrayList<>();
         }
-        final var tiles = eligibleTiles(species, keepOut);
+        final var tiles = freeTiles(species, keepOut);
         final int placed = Math.min(count, tiles.length);
         if (placed < count) {
             log.info("Only {} of {} {} fit on the habitat", placed, count, species);
@@ -85,26 +98,87 @@ public final class FaunaSpawner {
             final int pick = i + random.nextInt(tiles.length - i);
             final int tile = tiles[pick];
             tiles[pick] = tiles[i];
-            final var creature = CreatureFactory.create(species, tile % map.getWidth(), tile / map.getWidth(),
-                    firstSpawnIndex + i);
-            occupancy.sync(creature);
-            creatures.add(creature);
+            creatures.add(place(species, tile, firstSpawnIndex + i));
         }
         return creatures;
     }
 
     /**
-     * Scans the map once for the tiles a creature of the species may spawn on.
+     * Places one creature of a species on a free tile of its habitat outside the keep out, without scanning the map or
+     * allocating an array: it starts at a tile of the cached habitat drawn from the seed and walks on to the first
+     * tile that is free, so the cost is one pass over the habitat at worst and one tile in the usual case.
+     *
+     * @param species    the species to build
+     * @param spawnIndex how many creatures of the species spawned before this call, which the creature takes as its
+     *                   own index
+     * @param keepOut    the tiles that stay clear
+     * @return the creature that was placed, or empty when no tile of the habitat is free
+     */
+    public Optional<Creature> spawnOne(Species species, int spawnIndex, KeepOut keepOut) {
+        final var tiles = habitatTilesOf(species);
+        if (tiles.length == 0) {
+            return Optional.empty();
+        }
+        final int start = new Random(seedFor(worldSeed, species, spawnIndex)).nextInt(tiles.length);
+        final int width = map.getWidth();
+        for (var i = 0; i < tiles.length; i++) {
+            final int tile = tiles[(start + i) % tiles.length];
+            if (isFree(tile % width, tile / width, keepOut)) {
+                return Optional.of(place(species, tile, spawnIndex));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Finds the habitat tiles of a species ahead of time, so the first placement of the species does not pay for the
+     * scan. The result is kept; asking again costs nothing.
+     *
+     * @param species the species whose habitat to find
+     */
+    public void prepare(Species species) {
+        habitatTilesOf(species);
+    }
+
+    /** Builds a creature on a tile and records the tile in the occupancy. */
+    private Creature place(Species species, int tile, int spawnIndex) {
+        final var creature = CreatureFactory.create(species, tile % map.getWidth(), tile / map.getWidth(), spawnIndex);
+        occupancy.sync(creature);
+        return creature;
+    }
+
+    /** Copies the habitat tiles of the species that are free and outside the keep out, in scan order. */
+    private int[] freeTiles(Species species, KeepOut keepOut) {
+        final var habitat = habitatTilesOf(species);
+        final int width = map.getWidth();
+        final var found = new int[habitat.length];
+        var size = 0;
+        for (int tile : habitat) {
+            if (isFree(tile % width, tile / width, keepOut)) {
+                found[size] = tile;
+                size++;
+            }
+        }
+        return Arrays.copyOf(found, size);
+    }
+
+    /** Gives the cached habitat tiles of a species, scanning the map on the first request only. */
+    private int[] habitatTilesOf(Species species) {
+        return habitatTiles.computeIfAbsent(species, this::scanHabitat);
+    }
+
+    /**
+     * Scans the map once for the tiles of the habitat of a species that have room to move.
      *
      * @return the tiles as {@code y * width + x}, in scan order
      */
-    private int[] eligibleTiles(Species species, KeepOut keepOut) {
+    private int[] scanHabitat(Species species) {
         final int width = map.getWidth();
         final var found = new int[width * map.getHeight()];
         var size = 0;
         for (var y = 0; y < map.getHeight(); y++) {
             for (var x = 0; x < width; x++) {
-                if (isEligible(species, x, y, keepOut)) {
+                if (species.habitat().accepts(map, x, y) && hasRoomToMove(species, x, y)) {
                     found[size] = y * width + x;
                     size++;
                 }
@@ -113,12 +187,9 @@ public final class FaunaSpawner {
         return Arrays.copyOf(found, size);
     }
 
-    /** Tells whether a tile is in the habitat, free, outside the keep out and has room to move. */
-    private boolean isEligible(Species species, int x, int y, KeepOut keepOut) {
-        return !keepOut.contains(x, y)
-                && species.habitat().accepts(map, x, y)
-                && occupancy.ownerOf(x, y) == null
-                && hasRoomToMove(species, x, y);
+    /** Tells whether a tile is outside the keep out and held by no creature. */
+    private boolean isFree(int x, int y, KeepOut keepOut) {
+        return !keepOut.contains(x, y) && occupancy.ownerOf(x, y) == null;
     }
 
     /** Tells whether enough of the cardinal neighbours of a tile are ones the species can step on. */

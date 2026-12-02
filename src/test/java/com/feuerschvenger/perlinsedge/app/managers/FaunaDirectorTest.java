@@ -12,42 +12,69 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The director tops up a species that fell below 60% of its start, one animal per interval, far from the player. */
 class FaunaDirectorTest {
+    /** The side of the test map, in tiles. */
     private static final int SIDE = 100;
+    /** The tile column and row of the player, in a corner. */
     private static final int PLAYER_TILE = 10;
+    /** The world seed of the tests. */
     private static final long SEED = 11L;
+    /** How many rabbits a world starts with. */
     private static final int START_RABBITS = 10;
-    /** One tick short of the interval, and the interval. */
+    /** How many boars the two species world starts with. */
+    private static final int START_BOARS = 10;
+    /** How many slimes the world with monsters holds. */
+    private static final int SLIMES = 20;
+    /** The rabbits a species keeps once topped up, which is the low share of its start count. */
+    private static final long STABLE_RABBITS = Math.round(START_RABBITS * FaunaDirector.LOW_SHARE);
+    /** One tick short of the interval. */
     private static final double JUST_BEFORE = FaunaDirector.INTERVAL_SECONDS - 0.1;
+    /** The interval between two checks. */
     private static final double INTERVAL = FaunaDirector.INTERVAL_SECONDS;
+    /** Enough intervals for a species to reach its stable count. */
     private static final int MANY_INTERVALS = 20;
 
     /** A world with ten rabbits, a player in a corner and a director that counted them. */
     private static final class World {
+        /** The state that holds the creatures of the world. */
         private final GameStateManager state = new GameStateManager();
+        /** The director under test. */
         private final FaunaDirector director = new FaunaDirector(state);
+        /** The creatures the world started with. */
         private final List<Creature> originals;
 
         private World() {
+            this(START_RABBITS, 0, 0);
+        }
+
+        private World(int rabbits, int boars, int slimes) {
             final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
             state.setCurrentMap(map);
             state.setPlayer(new Player(PLAYER_TILE, PLAYER_TILE));
             state.setWorldSeed(SEED);
             final var spawner = new FaunaSpawner(map, state.getCreatureOccupancy(), SEED);
-            state.getCreatures().addAll(spawner.spawn(Species.RABBIT, START_RABBITS, 0, KeepOut.NONE));
+            state.getCreatures().addAll(spawner.spawn(Species.RABBIT, rabbits, 0, KeepOut.NONE));
+            state.getCreatures().addAll(spawner.spawn(Species.BOAR, boars, 0, KeepOut.NONE));
+            state.getCreatures().addAll(spawner.spawn(Species.SLIME, slimes, 0, KeepOut.NONE));
             originals = new ArrayList<>(state.getCreatures());
             director.reset();
         }
 
         /** Removes the first rabbits, as a hunter would. */
         private void kill(int count) {
-            for (var i = 0; i < count; i++) {
-                final var victim = originals.get(i);
+            kill(Species.RABBIT, count);
+        }
+
+        /** Removes the first animals of a species the world started with. */
+        private void kill(Species species, int count) {
+            final var victims = originals.stream().filter(c -> c.species() == species).limit(count).toList();
+            for (var victim : victims) {
                 state.getCreatures().remove(victim);
                 state.getCreatureOccupancy().release(victim);
             }
@@ -115,7 +142,7 @@ class FaunaDirectorTest {
             assertTrue(world.rabbits() <= START_RABBITS);
         }
 
-        assertEquals(6, world.rabbits());
+        assertEquals(STABLE_RABBITS, world.rabbits());
     }
 
     @Test
@@ -127,7 +154,7 @@ class FaunaDirectorTest {
             world.director.update(INTERVAL);
         }
 
-        assertEquals(6, world.newcomers().size());
+        assertEquals(STABLE_RABBITS, world.newcomers().size());
         for (var animal : world.newcomers()) {
             final double distance = Math.hypot(animal.getCurrentTileX() - PLAYER_TILE,
                     animal.getCurrentTileY() - PLAYER_TILE);
@@ -190,6 +217,70 @@ class FaunaDirectorTest {
         final var firstSpots = first.newcomers().stream().map(c -> c.getCurrentTileX() + "," + c.getCurrentTileY());
         final var secondSpots = second.newcomers().stream().map(c -> c.getCurrentTileX() + "," + c.getCurrentTileY());
         assertEquals(firstSpots.toList(), secondSpots.toList());
+    }
+
+    @Test
+    void onlyTheLowestSpeciesIsToppedUpInAnInterval() {
+        final var world = new World(START_RABBITS, START_BOARS, 0);
+        world.kill(Species.RABBIT, 5);
+        world.kill(Species.BOAR, 8);
+
+        world.director.update(INTERVAL);
+
+        assertEquals(1, world.newcomers().size(), "one placement per interval");
+        assertEquals(Species.BOAR, world.newcomers().get(0).species(), "the boars are at 20%, the rabbits at 50%");
+    }
+
+    @Test
+    void theOtherLowSpeciesFollowsOnceTheLowestHasCaughtUp() {
+        final var world = new World(START_RABBITS, START_BOARS, 0);
+        world.kill(Species.RABBIT, 5);
+        world.kill(Species.BOAR, 6);
+
+        world.director.update(INTERVAL);
+        world.director.update(INTERVAL);
+
+        final var species = world.newcomers().stream().map(Creature::species).toList();
+        assertEquals(List.of(Species.BOAR, Species.RABBIT), species, "boars at 40% go first, then rabbits at 50%");
+    }
+
+    @Test
+    void monstersAreNeitherCountedNorToppedUp() {
+        final var world = new World(START_RABBITS, 0, SLIMES);
+        world.kill(5);
+
+        world.director.update(INTERVAL);
+
+        assertEquals(1, world.newcomers().size());
+        assertEquals(Species.RABBIT, world.newcomers().get(0).species());
+        assertEquals(SLIMES, world.state.getCreatures().stream().filter(c -> c.species() == Species.SLIME).count());
+    }
+
+    @Test
+    void clearingTheDirectorStopsTheTopUpUntilTheNextReset() {
+        final var world = new World();
+        world.kill(5);
+
+        world.director.clear();
+        world.director.update(INTERVAL);
+        assertEquals(START_RABBITS - 5, world.rabbits());
+
+        world.director.reset();
+        world.kill(8);
+        world.director.update(INTERVAL);
+        assertEquals(START_RABBITS - 7, world.rabbits(), "two of the five counted at the reset is low again");
+    }
+
+    @Test
+    void anUpdateBeforeAnyResetDoesNothingInsteadOfFailing() {
+        final var state = new GameStateManager();
+        state.setCurrentMap(TerrainGrid.filled(SIDE, SIDE, TileType.GRASS));
+        state.setPlayer(new Player(PLAYER_TILE, PLAYER_TILE));
+        final var director = new FaunaDirector(state);
+
+        assertDoesNotThrow(() -> director.update(INTERVAL));
+
+        assertTrue(state.getCreatures().isEmpty());
     }
 
     @Test

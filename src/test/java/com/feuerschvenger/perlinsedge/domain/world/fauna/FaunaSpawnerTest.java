@@ -17,12 +17,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The spawner places creatures on free tiles of their habitat, outside the keep out, from a seed, and no more than fit. */
 class FaunaSpawnerTest {
+    /** The side of the test map, in tiles. */
     private static final int SIDE = 40;
+    /** The world seed of the tests. */
     private static final long SEED = 7L;
+    /** How many creatures a test asks for. */
     private static final int RABBITS = 12;
 
     /** A tile of a creature, so tiles compare by value in sets and lists. */
@@ -179,6 +183,68 @@ class FaunaSpawnerTest {
         final var second = spawnerOn(map, SEED + 1).spawn(Species.RABBIT, RABBITS, 0, KeepOut.NONE);
 
         assertNotEquals(spotsOf(first), spotsOf(second));
+    }
+
+    @Test
+    void spawnOnePlacesOneCreatureOnAFreeHabitatTileOutsideTheKeepOutAndHoldsIt() {
+        final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
+        final var occupancy = new CreatureOccupancy();
+        final var keepOut = new KeepOut(SIDE / 2, SIDE / 2, SIDE / 2.0);
+
+        final var rabbit = new FaunaSpawner(map, occupancy, SEED).spawnOne(Species.RABBIT, 0, keepOut).orElseThrow();
+
+        assertEquals(Species.RABBIT, rabbit.species());
+        assertFalse(keepOut.contains(rabbit.getCurrentTileX(), rabbit.getCurrentTileY()));
+        assertSame(rabbit, occupancy.ownerOf(rabbit.getCurrentTileX(), rabbit.getCurrentTileY()));
+    }
+
+    @Test
+    void spawnOneGivesTheSameTileForTheSameSeedAndSpawnIndexAndAnotherForAnotherIndex() {
+        final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
+
+        final var first = spawnerOn(map, SEED).spawnOne(Species.RABBIT, 3, KeepOut.NONE).orElseThrow();
+        final var second = spawnerOn(map, SEED).spawnOne(Species.RABBIT, 3, KeepOut.NONE).orElseThrow();
+        final var other = spawnerOn(map, SEED).spawnOne(Species.RABBIT, 4, KeepOut.NONE).orElseThrow();
+
+        assertEquals(spotsOf(List.of(first)), spotsOf(List.of(second)));
+        assertNotEquals(spotsOf(List.of(first)), spotsOf(List.of(other)));
+    }
+
+    @Test
+    void spawnOneSkipsTilesHeldByOthersAndEndsEmptyWhenNoTileIsFree() {
+        final var map = TerrainGrid.of(
+                "mmmmm",
+                "mgggm",
+                "mgggm",
+                "mgggm",
+                "mmmmm");
+        final var spawner = spawnerOn(map, SEED);
+
+        final var spots = new HashSet<Spot>();
+        for (var index = 0; index < 9; index++) {
+            spots.addAll(spotsOf(List.of(spawner.spawnOne(Species.RABBIT, index, KeepOut.NONE).orElseThrow())));
+        }
+
+        assertEquals(9, spots.size(), "every call took a tile no one held");
+        assertTrue(spawner.spawnOne(Species.RABBIT, 9, KeepOut.NONE).isEmpty());
+    }
+
+    @Test
+    void spawnOneOfASpeciesWithNoHabitatIsEmpty() {
+        final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
+
+        assertTrue(spawnerOn(map, SEED).spawnOne(Species.FROG, 0, KeepOut.NONE).isEmpty());
+    }
+
+    @Test
+    void theHabitatTilesAreFoundOnceAndKeptWhenPrepared() {
+        final var map = TerrainGrid.filled(SIDE, SIDE, TileType.GRASS);
+        final var spawner = spawnerOn(map, SEED);
+
+        spawner.prepare(Species.RABBIT);
+        spawner.prepare(Species.RABBIT);
+
+        assertEquals(RABBITS, spawner.spawn(Species.RABBIT, RABBITS, 0, KeepOut.NONE).size());
     }
 
     @Test
