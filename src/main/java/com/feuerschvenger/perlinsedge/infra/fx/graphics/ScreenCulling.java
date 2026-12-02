@@ -38,4 +38,24 @@ final class ScreenCulling {
                 screenY + tileHeight * TILE_HEIGHTS_BELOW + MAX_SINK_ART_PIXELS * artScale > 0 &&
                 screenY - tileHeight * TILE_HEIGHTS_ABOVE < canvasHeight;
     }
+
+    /**
+     * Checks whether a creature may be on screen: its tile top vertex lies within the canvas widened by one tile on
+     * every side. A sprite stands on the tile centre and the tallest one, the skeleton at 24 art pixels, reaches one
+     * tile height above the top vertex of its tile, so one tile of margin keeps every creature that shows and skips the
+     * ones that cannot.
+     *
+     * @param screenX      X-coordinate of the tile top vertex the creature stands on
+     * @param screenY      Y-coordinate of the tile top vertex the creature stands on
+     * @param tileWidth    zoomed tile width
+     * @param tileHeight   zoomed tile height
+     * @param canvasWidth  canvas width
+     * @param canvasHeight canvas height
+     * @return true when the creature is within the view and the margin around it
+     */
+    static boolean isCreatureVisible(double screenX, double screenY, double tileWidth, double tileHeight,
+                                     double canvasWidth, double canvasHeight) {
+        return screenX + tileWidth >= 0 && screenX - tileWidth <= canvasWidth
+                && screenY + tileHeight >= 0 && screenY - tileHeight <= canvasHeight;
+    }
 }

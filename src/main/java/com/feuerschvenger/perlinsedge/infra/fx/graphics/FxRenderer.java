@@ -7,7 +7,6 @@ import com.feuerschvenger.perlinsedge.domain.entities.buildings.Building;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.FenceConnections;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
 import com.feuerschvenger.perlinsedge.domain.utils.ClickFeedback;
 import com.feuerschvenger.perlinsedge.domain.utils.Doubles;
 import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
@@ -24,7 +23,8 @@ import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildGridPaint
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingHealthBar;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDamageNumbersPainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDebugDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxEnemyDrawingHelper;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CreatureArt;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxCreaturePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxHurtGlow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxObjectShadows;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxShadowHelper;
@@ -288,7 +288,7 @@ public class FxRenderer {
 
         queueHover(f);
         queuePlayer(f, alpha);
-        queueEnemies(f, alpha);
+        queueCreatures(f, alpha);
         queueDroppedItems(f);
         drawFrame(f, sky);
 
@@ -684,8 +684,12 @@ public class FxRenderer {
         }
     }
 
-    /** Adds the creatures that are alive to the render queue, and their shadows to the dynamic list. */
-    private void queueEnemies(FrameState f, double alpha) {
+    /**
+     * Adds the creatures that are alive and within the view to the render queue, and their shadows to the dynamic
+     * list. A creature outside the view and the margin of one tile around it is skipped before it is queued, so the
+     * depth sort only sees the creatures that can show.
+     */
+    private void queueCreatures(FrameState f, double alpha) {
         final var creatures = gameState.getCreatures();
         if (creatures == null) {
             return;
@@ -698,26 +702,39 @@ public class FxRenderer {
         }
     }
 
-    /** Adds one creature to the render queue, and its shadow to the dynamic list when it reaches into the view. */
+    /**
+     * Adds one creature to the render queue when it is within the view, and its shadow to the dynamic list when the
+     * shadow reaches into the view, which a creature just outside it can still do.
+     */
     private void queueCreature(FrameState f, Creature creature, double alpha) {
         final double creatureInterpX = creature.getInterpolatedX(alpha);
         final double creatureInterpY = creature.getInterpolatedY(alpha);
 
         final double creatureScreenX = (creatureInterpX - creatureInterpY) * f.halfTileWidth + f.offsetX;
         final double creatureScreenY = (creatureInterpX + creatureInterpY) * f.halfTileHeight + f.offsetY;
-        final double creatureDrawDepth = creatureScreenY + (f.halfTileHeight * 1.5);
-
-        renderQueue.add(creatureScreenX, creatureScreenY, creatureDrawDepth, creature, null, false, null);
-        if (!f.castShadows || !FxShadowHelper.canReach(creatureScreenX, creatureScreenY, canvas.getWidth(),
-                canvas.getHeight(), shadowReach, shadowBottomReach)) {
+        final boolean inView = ScreenCulling.isCreatureVisible(creatureScreenX, creatureScreenY, f.tileWidth,
+                f.tileHeight, canvas.getWidth(), canvas.getHeight());
+        final boolean shadowReaches = f.castShadows && FxShadowHelper.canReach(creatureScreenX, creatureScreenY,
+                canvas.getWidth(), canvas.getHeight(), shadowReach, shadowBottomReach);
+        if (!inView && !shadowReaches) {
             return;
         }
-        if (creature instanceof Slime slime) {
-            FxEnemyDrawingHelper.addSlimeShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom, slime,
-                    currentFrameGameTime);
-        } else {
-            FxEnemyDrawingHelper.addGenericShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom);
+        final CreatureArt art = FxCreaturePainter.artOf(creature.species());
+        final Image frame = art.frame(creature, isAfloat(f.map, creature));
+        if (inView) {
+            final double creatureDrawDepth = creatureScreenY + (f.halfTileHeight * 1.5);
+            renderQueue.add(creatureScreenX, creatureScreenY, creatureDrawDepth, creature, frame, false, null);
         }
+        if (shadowReaches) {
+            art.addShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom, creature, frame,
+                    currentFrameGameTime);
+        }
+    }
+
+    /** Tells whether a creature stands on a water tile, which a swimming animal shows. */
+    private static boolean isAfloat(TileMap map, Creature creature) {
+        final var tile = map.getTile(creature.getCurrentTileX(), creature.getCurrentTileY());
+        return tile != null && tile.getType().isWater();
     }
 
     /** Adds the dropped items to the render queue. */

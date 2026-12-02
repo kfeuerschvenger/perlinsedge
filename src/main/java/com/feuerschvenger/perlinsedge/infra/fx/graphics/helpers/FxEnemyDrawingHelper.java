@@ -1,7 +1,6 @@
 package com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
-import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeMovementStrategy;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ShadowList;
@@ -12,7 +11,6 @@ import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteManager;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
-import javafx.scene.paint.Color;
 
 import java.util.function.IntFunction;
 
@@ -29,9 +27,6 @@ public final class FxEnemyDrawingHelper {
     private static final AppConfig CONFIG = AppConfig.getInstance();
     private static final double BASE_SLIME_SIZE = 20.0;
     private static final double HALF = 0.5;
-    /** Diameter of the circle drawn for an enemy without art, in pixels at zoom 1. */
-    private static final double GENERIC_ENEMY_SIZE = 30.0;
-    private static final double GENERIC_SHADOW_FRACTION = 0.8;
 
     private FxEnemyDrawingHelper() {} // Prevent instantiation
 
@@ -137,19 +132,6 @@ public final class FxEnemyDrawingHelper {
     }
 
     /**
-     * Adds the ground shadow of an enemy drawn as a generic circle, centred under the circle.
-     *
-     * @param shadows the shadows of the frame
-     * @param screenX screen X of the enemy
-     * @param screenY screen Y of the enemy
-     * @param zoom    current zoom factor
-     */
-    public static void addGenericShadow(ShadowList shadows, double screenX, double screenY, double zoom) {
-        final double size = GENERIC_ENEMY_SIZE * zoom;
-        shadows.add(screenX, screenY + size * HALF, size * GENERIC_SHADOW_FRACTION / ZoomSteps.integerArtScale(zoom), 1.0);
-    }
-
-    /**
      * Returns the size a slime frame is drawn at along one axis, in whole screen pixels.
      *
      * @param frameSize the size of the frame in art pixels along the axis
@@ -205,23 +187,4 @@ public final class FxEnemyDrawingHelper {
         gc.setFill(FxColors.toFx(slime.getColor()));
         gc.fillOval(bodyX, bodyY, width, height);
     }
-
-    /**
-     * Draws a generic enemy as a fallback or for unhandled enemy types.
-     * @param gc GraphicsContext to render on.
-     * @param screenX Screen X coordinate for drawing.
-     * @param screenY Screen Y coordinate for drawing.
-     * @param zoom Current zoom factor.
-     * @param creature The creature to draw.
-     */
-    public static void drawGenericEnemy(GraphicsContext gc, double screenX, double screenY, double zoom,
-                                        Creature creature) {
-        double size = GENERIC_ENEMY_SIZE * zoom;
-        gc.setFill(FxColors.toFx(creature.getColor()));
-        gc.setStroke(Color.BLACK);
-        gc.setLineWidth(1 * zoom);
-        gc.fillOval(screenX - size * HALF, screenY - size * HALF, size, size);
-        gc.strokeOval(screenX - size * HALF, screenY - size * HALF, size, size);
-    }
-
 }

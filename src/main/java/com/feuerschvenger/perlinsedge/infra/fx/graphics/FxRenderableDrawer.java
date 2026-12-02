@@ -7,7 +7,6 @@ import com.feuerschvenger.perlinsedge.domain.entities.buildings.Building;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.Fence;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
@@ -16,7 +15,7 @@ import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.BuildingPreview;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CameraView;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingHealthBar;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxEnemyDrawingHelper;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxCreaturePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxItemDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxPlayerDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxResourceFallbackPainter;
@@ -269,13 +268,8 @@ final class FxRenderableDrawer {
      */
     private void drawCreature(Renderable r) {
         final var creature = (Creature) r.object();
-        final double zoom = camera.getZoom();
-
-        if (creature instanceof Slime slime) {
-            FxEnemyDrawingHelper.drawSlime(gc, r.screenX(), r.screenY(), zoom, slime, gameTime);
-        } else {
-            FxEnemyDrawingHelper.drawGenericEnemy(gc, r.screenX(), r.screenY(), zoom, creature);
-        }
+        FxCreaturePainter.artOf(creature.species()).draw(gc, r.screenX(), r.screenY(), camera.getZoom(), creature,
+                r.sprite(), gameTime);
     }
 
     /**
