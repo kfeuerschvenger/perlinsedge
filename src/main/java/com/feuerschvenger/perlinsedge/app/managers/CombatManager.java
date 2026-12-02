@@ -1,7 +1,7 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.config.LootManager;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
@@ -97,7 +97,7 @@ public class CombatManager {
             return Strike.COOLDOWN;
         }
 
-        damage(target, player);
+        damage(target, player.getAttackDamage(), player);
         return Strike.HIT;
     }
 
@@ -114,11 +114,23 @@ public class CombatManager {
         return (int) (adjustedAngle / DIRECTION_SECTOR_SIZE);
     }
 
-    /** Deals the damage of the item in hand to an enemy, shows the number and processes its death. */
-    private void damage(Creature creature, Player player) {
+    /**
+     * Hurts a creature, which every blow on a creature goes through, a swing of the player and an arrow alike: the
+     * creature reacts to the source, takes the damage, the number that shows what the blow took off floats up, and a
+     * creature that died drops its loot and lets go of its tile.
+     *
+     * @param creature the creature that is hit
+     * @param amount   the damage of the blow
+     * @param source   who dealt it, or null when unknown, which decides how the creature reacts; a creature that is
+     *                 already dead is not hurt again
+     */
+    public void damage(Creature creature, double amount, Entity source) {
+        if (creature.isDead()) {
+            return;
+        }
         // The number shows what the hit took off, so a blow that kills a creature shows only the health it had left
         final double healthBefore = creature.getHealth();
-        creature.takeDamage(player.getAttackDamage(), player);
+        creature.takeDamage(amount, source);
         gameState.getDamageNumbers().spawn(DamageNumbers.Kind.CREATURE, healthBefore - creature.getHealth(),
                 creature.getPosX(), creature.getPosY(), gameState.getGameTime());
         if (creature.isDead()) {

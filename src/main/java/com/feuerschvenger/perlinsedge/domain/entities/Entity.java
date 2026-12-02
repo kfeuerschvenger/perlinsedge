@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.entities;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ShotImpacts;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -215,6 +217,15 @@ public abstract class Entity {
      * @return the faction of this entity
      */
     public abstract Faction faction();
+
+    /**
+     * Takes a shot that has hit this entity: the entity hands itself to the matching method of the impacts, so the
+     * world reacts to a hit on a creature and to a hit on the player without asking which one it was.
+     *
+     * @param shot    the shot that hit this entity
+     * @param impacts what the world does when a shot lands
+     */
+    public abstract void receive(Projectile shot, ShotImpacts impacts);
 
     // ==================================================================
     //  Getters

@@ -1,6 +1,7 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
 import com.feuerschvenger.perlinsedge.domain.crafting.CraftingStation;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.ProcessingStation;
@@ -37,6 +38,8 @@ public class GameStateManager {
     /** Which creature holds which tile, so every creature stands on a tile of its own. */
     private final CreatureOccupancy creatureOccupancy = new CreatureOccupancy();
     private final List<DroppedItem> droppedItems = new ArrayList<>();
+    /** The shots in flight, which the projectile manager advances and the renderer draws. */
+    private final List<Projectile> projectiles = new ArrayList<>();
 
     // World State
     private TileMap currentMap;
@@ -91,6 +94,7 @@ public class GameStateManager {
         creatures.clear();
         creatureOccupancy.clear();
         droppedItems.clear();
+        projectiles.clear();
 
         // World reset
         currentMap = null;

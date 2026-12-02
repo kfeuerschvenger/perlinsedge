@@ -4,6 +4,8 @@ import com.feuerschvenger.perlinsedge.app.managers.FaunaDirector;
 import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.config.RecipeManager;
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaTable;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
@@ -270,6 +272,58 @@ class GameOrchestratorTest {
         onFx(() -> orchestrator.update(FaunaDirector.INTERVAL_SECONDS));
 
         assertTrue(state.getCreatures().stream().noneMatch(c -> FaunaTable.animals().contains(c.species())));
+    }
+
+    /** Puts one shot in flight from the player, which is how a shooter would. */
+    private void shootFromThePlayer() {
+        final var player = state.getPlayer();
+        state.getProjectiles().add(new Projectile(player, player.getPosX(), player.getPosY(), 1.0, 0.0,
+                ProjectileProfile.monsterArrow(1.0, 5.0)));
+    }
+
+    @Test
+    void anUpdateFliesTheShotsInTheWorld() {
+        onFx(() -> orchestrator.startNewGame(MapType.DESERT));
+        shootFromThePlayer();
+        final Projectile shot = state.getProjectiles().get(0);
+        final double startX = shot.getX();
+
+        onFx(() -> orchestrator.update(1.0 / 60.0));
+
+        assertTrue(shot.getX() > startX, "the shot advanced with the update");
+    }
+
+    @Test
+    void aNewGameStartsWithNoShotsInFlight() {
+        onFx(() -> orchestrator.startNewGame(MapType.DESERT));
+        shootFromThePlayer();
+
+        onFx(() -> orchestrator.startNewGame(MapType.TUNDRA));
+
+        assertTrue(state.getProjectiles().isEmpty());
+    }
+
+    @Test
+    void aRebuildForgetsTheShotsOverTheOldMap() {
+        onFx(() -> orchestrator.startNewGame(MapType.DESERT));
+        shootFromThePlayer();
+
+        onFx(orchestrator::regenerateMap);
+
+        assertTrue(state.getProjectiles().isEmpty());
+    }
+
+    @Test
+    void aFailedRebuildLeavesNoShotsFromTheOldWorld() {
+        onFx(() -> orchestrator.startNewGame(MapType.DESERT));
+        shootFromThePlayer();
+
+        assertThrows(IllegalStateException.class, () -> onFx(() -> {
+            minimap.failNext = true;
+            applyConfig(MapType.TUNDRA);
+        }));
+
+        assertTrue(state.getProjectiles().isEmpty());
     }
 
     @Test

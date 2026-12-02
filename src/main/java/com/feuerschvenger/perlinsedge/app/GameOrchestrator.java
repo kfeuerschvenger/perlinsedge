@@ -12,6 +12,7 @@ import com.feuerschvenger.perlinsedge.app.managers.ItemHotbarManager;
 import com.feuerschvenger.perlinsedge.app.managers.ItemUseManager;
 import com.feuerschvenger.perlinsedge.app.managers.MapManager;
 import com.feuerschvenger.perlinsedge.app.managers.PlayerManager;
+import com.feuerschvenger.perlinsedge.app.managers.ProjectileManager;
 import com.feuerschvenger.perlinsedge.app.managers.ResourceManager;
 import com.feuerschvenger.perlinsedge.app.managers.StationManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
@@ -64,6 +65,8 @@ public class GameOrchestrator {
     private final PlayerManager playerManager;
     private final InteractionManager interactionManager;
     private final CombatManager combatManager;
+    /** Flies the shots of the world and settles where they end. */
+    private final ProjectileManager projectileManager;
     private final InventoryManager inventoryManager;
     private final MapManager mapManager;
     /** Tops up the animals of the world as the player hunts them. */
@@ -125,6 +128,7 @@ public class GameOrchestrator {
         RecipeManager recipes = recipeManager != null ? recipeManager : new RecipeManager();
         playerManager = new PlayerManager(this.gameState, healthBar, inventoryPanel);
         combatManager = new CombatManager(this.gameState);
+        projectileManager = new ProjectileManager(this.gameState, combatManager);
         inventoryManager = new InventoryManager(this.gameState, inventoryPanel::updateInventoryDisplay, hintLabel::show);
         mapManager = new MapManager(this.gameState);
         faunaDirector = new FaunaDirector(this.gameState);
@@ -167,6 +171,7 @@ public class GameOrchestrator {
 
         gameState.resetGameState();
         faunaDirector.clear();
+        projectileManager.clear();
         AppConfig.getInstance().world().setCurrentMapType(selectedMapType);
 
         var newSeed = seedSource.nextLong();
@@ -363,6 +368,8 @@ public class GameOrchestrator {
             gameState.getClickFeedback().clear();
             // The lights belong to the map that is being replaced
             gameState.getLights().clear();
+            // So do the shots in flight over it
+            projectileManager.clear();
             // So do the stations, which stand on that map
             gameState.getStations().clear();
             // And the spawn point, which is a bag lying on it
@@ -384,6 +391,7 @@ public class GameOrchestrator {
                 gameState.setPlayer(null);
                 // The animals counted for the old world must not be topped up on the new map
                 faunaDirector.clear();
+                projectileManager.clear();
                 repairAfterReplacedMap(request, e);
             }
             throw e;
@@ -464,6 +472,8 @@ public class GameOrchestrator {
         itemDropManager.update();
         stationManager.update(deltaTime);
         combatManager.updateCreatures(deltaTime);
+        // The shots fly after the creatures have moved, so they meet the creatures where they now are
+        projectileManager.update(deltaTime);
         faunaDirector.update(deltaTime);
 
         if (gameState.shouldCenterCamera()) {

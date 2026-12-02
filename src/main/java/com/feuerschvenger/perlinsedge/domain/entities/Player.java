@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.entities;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ShotImpacts;
 import com.feuerschvenger.perlinsedge.domain.crafting.CraftingIngredient;
 import com.feuerschvenger.perlinsedge.domain.crafting.Recipe;
 import com.feuerschvenger.perlinsedge.domain.entities.containers.Container;
@@ -839,6 +841,17 @@ public class Player extends Entity implements Container {
     /** @return always {@link Faction#PLAYER} */
     @Override
     public Faction faction() { return Faction.PLAYER; }
+
+    /**
+     * Tells the world that a shot hit the player.
+     *
+     * @param shot    the shot that hit
+     * @param impacts what the world does when a shot lands
+     */
+    @Override
+    public void receive(Projectile shot, ShotImpacts impacts) {
+        impacts.onPlayerHit(this, shot);
+    }
 
     @Override
     public double getMaxHealth() { return MAX_HEALTH; }

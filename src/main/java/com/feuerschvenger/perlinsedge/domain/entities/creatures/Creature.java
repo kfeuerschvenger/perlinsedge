@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ShotImpacts;
 import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.strategies.CreatureAttackStrategy;
@@ -220,6 +222,17 @@ public abstract class Creature extends Entity {
     @Override
     public final void takeDamage(double amount) {
         takeDamage(amount, null);
+    }
+
+    /**
+     * Tells the world that a shot hit this creature.
+     *
+     * @param shot    the shot that hit
+     * @param impacts what the world does when a shot lands
+     */
+    @Override
+    public final void receive(Projectile shot, ShotImpacts impacts) {
+        impacts.onCreatureHit(this, shot);
     }
 
     /**
