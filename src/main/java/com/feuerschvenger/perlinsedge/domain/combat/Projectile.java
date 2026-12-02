@@ -84,8 +84,8 @@ public final class Projectile {
      */
     public Projectile(Entity shooter, double originX, double originY, double aimX, double aimY,
                       ProjectileProfile profile) {
-        final double length = Math.hypot(aimX, aimY);
-        if (!(length > 0) || !Double.isFinite(length)) {
+        final var length = Math.hypot(aimX, aimY);
+        if (length <= 0 || !Double.isFinite(length)) {
             throw new IllegalArgumentException("a shot needs a direction to fly in");
         }
         this.shooter = shooter;
