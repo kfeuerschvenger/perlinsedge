@@ -40,50 +40,50 @@ class CreatureSheetTest {
     void theSkeletonStandsWalksOnAlternatingLegsAndDrawsTheBowOnAStrike() {
         final var sheet = CreatureSheet.SKELETON;
 
-        assertEquals(0, sheet.row(new CreaturePose(CreatureAction.IDLE, 0, false)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.MOVE, 0, false)));
-        assertEquals(2, sheet.row(new CreaturePose(CreatureAction.MOVE, 1, false)));
-        assertEquals(3, sheet.row(new CreaturePose(CreatureAction.STRIKE, 1, false)));
+        assertEquals(0, sheet.row(CreatureAction.IDLE, 0, false));
+        assertEquals(1, sheet.row(CreatureAction.MOVE, 0, false));
+        assertEquals(2, sheet.row(CreatureAction.MOVE, 1, false));
+        assertEquals(3, sheet.row(CreatureAction.STRIKE, 1, false));
     }
 
     @Test
     void theBoarChargesWhenItRushesAndWhenItStrikesAndWalksOtherwise() {
         final var sheet = CreatureSheet.BOAR;
 
-        assertEquals(3, sheet.row(new CreaturePose(CreatureAction.RUSH, 0, false)));
-        assertEquals(3, sheet.row(new CreaturePose(CreatureAction.STRIKE, 0, false)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.MOVE, 0, false)));
-        assertEquals(2, sheet.row(new CreaturePose(CreatureAction.MOVE, 1, false)));
+        assertEquals(3, sheet.row(CreatureAction.RUSH, 0, false));
+        assertEquals(3, sheet.row(CreatureAction.STRIKE, 0, false));
+        assertEquals(1, sheet.row(CreatureAction.MOVE, 0, false));
+        assertEquals(2, sheet.row(CreatureAction.MOVE, 1, false));
     }
 
     @Test
     void theMimicHopsWhenItMovesAndBitesWhenItStrikes() {
         final var sheet = CreatureSheet.MIMIC;
 
-        assertEquals(0, sheet.row(new CreaturePose(CreatureAction.IDLE, 0, false)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.MOVE, 1, false)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.RUSH, 0, false)));
-        assertEquals(2, sheet.row(new CreaturePose(CreatureAction.STRIKE, 0, false)));
+        assertEquals(0, sheet.row(CreatureAction.IDLE, 0, false));
+        assertEquals(1, sheet.row(CreatureAction.MOVE, 1, false));
+        assertEquals(1, sheet.row(CreatureAction.RUSH, 0, false));
+        assertEquals(2, sheet.row(CreatureAction.STRIKE, 0, false));
     }
 
     @Test
     void theRabbitHopsOnAlternatingFramesAndAFrogHopsOnOne() {
-        assertEquals(1, CreatureSheet.RABBIT.row(new CreaturePose(CreatureAction.RUSH, 0, false)));
-        assertEquals(2, CreatureSheet.RABBIT.row(new CreaturePose(CreatureAction.MOVE, 1, false)));
-        assertEquals(0, CreatureSheet.RABBIT.row(new CreaturePose(CreatureAction.IDLE, 1, false)));
-        assertEquals(1, CreatureSheet.FROG.row(new CreaturePose(CreatureAction.MOVE, 1, false)));
-        assertEquals(0, CreatureSheet.FROG.row(new CreaturePose(CreatureAction.IDLE, 0, false)));
+        assertEquals(1, CreatureSheet.RABBIT.row(CreatureAction.RUSH, 0, false));
+        assertEquals(2, CreatureSheet.RABBIT.row(CreatureAction.MOVE, 1, false));
+        assertEquals(0, CreatureSheet.RABBIT.row(CreatureAction.IDLE, 1, false));
+        assertEquals(1, CreatureSheet.FROG.row(CreatureAction.MOVE, 1, false));
+        assertEquals(0, CreatureSheet.FROG.row(CreatureAction.IDLE, 0, false));
     }
 
     @Test
     void theDuckSwimsOnWaterStandsOnLandAndFlapsWhenItFlees() {
         final var sheet = CreatureSheet.DUCK;
 
-        assertEquals(0, sheet.row(new CreaturePose(CreatureAction.MOVE, 0, false)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.IDLE, 0, true)));
-        assertEquals(1, sheet.row(new CreaturePose(CreatureAction.MOVE, 1, true)));
-        assertEquals(2, sheet.row(new CreaturePose(CreatureAction.RUSH, 0, true)));
-        assertEquals(2, sheet.row(new CreaturePose(CreatureAction.RUSH, 0, false)));
+        assertEquals(0, sheet.row(CreatureAction.MOVE, 0, false));
+        assertEquals(1, sheet.row(CreatureAction.IDLE, 0, true));
+        assertEquals(1, sheet.row(CreatureAction.MOVE, 1, true));
+        assertEquals(2, sheet.row(CreatureAction.RUSH, 0, true));
+        assertEquals(2, sheet.row(CreatureAction.RUSH, 0, false));
     }
 
     @ParameterizedTest
@@ -91,8 +91,8 @@ class CreatureSheetTest {
     void everyPoseOfEverySheetPicksARowThatExists(CreatureSheet sheet) {
         for (CreatureAction action : CreatureAction.values()) {
             for (int stride = 0; stride < 2; stride++) {
-                final int afloat = sheet.row(new CreaturePose(action, stride, true));
-                final int ashore = sheet.row(new CreaturePose(action, stride, false));
+                final int afloat = sheet.row(action, stride, true);
+                final int ashore = sheet.row(action, stride, false);
                 assertTrue(afloat >= 0 && afloat < sheet.poses(), sheet + " picks row " + afloat);
                 assertTrue(ashore >= 0 && ashore < sheet.poses(), sheet + " picks row " + ashore);
             }
@@ -115,12 +115,7 @@ class CreatureSheetTest {
     /** A rabbit that walks a fixed share of a tile in every update. */
     private static final class Walker extends Animal {
         private Walker() {
-            super(5, 5, Species.RABBIT, new CreatureMovementStrategy() {
-                @Override
-                public void updateMovement(Creature self, double deltaTime, CreatureContext context) {
-                    self.setPosX(self.getPosX() + TILE_FRACTION);
-                }
-            });
+            super(5, 5, Species.RABBIT, (self, deltaTime, context) -> self.setPosX(self.getPosX() + TILE_FRACTION));
         }
     }
 
@@ -133,7 +128,7 @@ class CreatureSheetTest {
 
         for (int i = 0; i < strides.length; i++) {
             animal.update(STEP, context);
-            strides[i] = CreaturePose.of(animal, false).stride();
+            strides[i] = CreatureSheet.strideOf(animal.getDistanceWalked());
         }
 
         // 0.3, 0.6, 0.9 and 1.2 tiles walked, two strides to the tile

@@ -4,6 +4,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureFactory;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ShadowList;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.CreatureSheet;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
 import com.feuerschvenger.perlinsedge.ui.view.CanvasProbe;
 import com.feuerschvenger.perlinsedge.ui.view.FxToolkitSupport;
@@ -76,8 +77,8 @@ class FxCreaturePainterRenderTest {
         // Every opaque pixel of the frame lands as ART_SCALE squared screen pixels, and nothing else is painted
         final double expected = opaquePixels(frame) * ART_SCALE * ART_SCALE;
         assertEquals(expected, sprite.painted(), expected * EDGE_TOLERANCE, species + " is not its frame");
-        // The circle is filled with the colour of the creature, which no sprite uses
-        final Color fill = FxColors.toFx(creature.getColor());
+        // The circle is filled with the colour of its species, which no sprite uses
+        final Color fill = FxColors.toFx(CreatureSheet.of(species).orElseThrow().fallbackColor());
         assertTrue(circle.near(fill, FILL_TOLERANCE) > MIN_FILL_PIXELS, species + " has no stand-in circle to tell");
         assertEquals(0, sprite.near(fill, FILL_TOLERANCE), species + " was drawn as the stand-in circle");
     }

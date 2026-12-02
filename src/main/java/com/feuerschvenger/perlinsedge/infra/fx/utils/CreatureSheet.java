@@ -2,6 +2,7 @@ package com.feuerschvenger.perlinsedge.infra.fx.utils;
 
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureAction;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
+import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -10,36 +11,37 @@ import java.util.Optional;
 /**
  * The sheets of the creatures that are drawn from art, one for each species but the slime, which keeps its strip. A
  * sheet has two columns, the creature from the front and from behind, and one row for each pose; the two left facing
- * directions are the mirror of the right facing ones. Each constant knows its file, how many poses it holds, and which
- * row shows a creature in a given pose, so no drawing code asks which species it is looking at.
+ * directions are the mirror of the right facing ones. Each constant knows its file, how many poses it holds, which row
+ * shows a creature in a given pose, and the colour of the circle that stands in for its sheet when the file is missing,
+ * so no drawing code asks which species it is looking at.
  */
 public enum CreatureSheet {
     /** Idle, walk a, walk b, attack with the bow drawn. */
-    SKELETON(Species.SKELETON, "skeleton.png") {
+    SKELETON(Species.SKELETON, "skeleton.png", Rgba.GRAY) {
         @Override
         public int poses() {
             return SKELETON_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            return switch (pose.action()) {
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            return switch (action) {
                 case STRIKE -> SKELETON_ATTACK_ROW;
-                case MOVE, RUSH -> FIRST_STEP_ROW + pose.stride();
+                case MOVE, RUSH -> FIRST_STEP_ROW + stride;
                 case IDLE -> IDLE_ROW;
             };
         }
     },
     /** Closed idle, hop, open bite. */
-    MIMIC(Species.MIMIC, "mimic.png") {
+    MIMIC(Species.MIMIC, "mimic.png", Rgba.BROWN) {
         @Override
         public int poses() {
             return MIMIC_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            return switch (pose.action()) {
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            return switch (action) {
                 case STRIKE -> MIMIC_BITE_ROW;
                 case MOVE, RUSH -> MIMIC_HOP_ROW;
                 case IDLE -> IDLE_ROW;
@@ -47,61 +49,61 @@ public enum CreatureSheet {
         }
     },
     /** Idle, walk a, walk b, charge. */
-    BOAR(Species.BOAR, "boar.png") {
+    BOAR(Species.BOAR, "boar.png", Rgba.DARK_GOLDENROD) {
         @Override
         public int poses() {
             return BOAR_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            return switch (pose.action()) {
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            return switch (action) {
                 case STRIKE, RUSH -> BOAR_CHARGE_ROW;
-                case MOVE -> FIRST_STEP_ROW + pose.stride();
+                case MOVE -> FIRST_STEP_ROW + stride;
                 case IDLE -> IDLE_ROW;
             };
         }
     },
     /** Idle, hop a, hop b. */
-    RABBIT(Species.RABBIT, "rabbit.png") {
+    RABBIT(Species.RABBIT, "rabbit.png", Rgba.PERU) {
         @Override
         public int poses() {
             return RABBIT_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            return switch (pose.action()) {
-                case MOVE, RUSH -> FIRST_STEP_ROW + pose.stride();
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            return switch (action) {
+                case MOVE, RUSH -> FIRST_STEP_ROW + stride;
                 case IDLE, STRIKE -> IDLE_ROW;
             };
         }
     },
     /** Idle on land, swim, flap. */
-    DUCK(Species.DUCK, "duck.png") {
+    DUCK(Species.DUCK, "duck.png", Rgba.YELLOW) {
         @Override
         public int poses() {
             return DUCK_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            if (pose.action() == CreatureAction.RUSH) {
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            if (action == CreatureAction.RUSH) {
                 return DUCK_FLAP_ROW;
             }
-            return pose.afloat() ? DUCK_SWIM_ROW : IDLE_ROW;
+            return afloat ? DUCK_SWIM_ROW : IDLE_ROW;
         }
     },
     /** Idle, hop. */
-    FROG(Species.FROG, "frog.png") {
+    FROG(Species.FROG, "frog.png", Rgba.LIME_GREEN) {
         @Override
         public int poses() {
             return FROG_POSES;
         }
 
         @Override
-        public int row(CreaturePose pose) {
-            return switch (pose.action()) {
+        public int row(CreatureAction action, int stride, boolean afloat) {
+            return switch (action) {
                 case MOVE, RUSH -> FROG_HOP_ROW;
                 case IDLE, STRIKE -> IDLE_ROW;
             };
@@ -110,6 +112,11 @@ public enum CreatureSheet {
 
     /** Columns of every sheet: the creature from the front and from behind. */
     public static final int COLUMNS = 2;
+
+    /** How many steps a creature takes for each tile it walks, which sets how fast the legs alternate. */
+    private static final double STRIDES_PER_TILE = 2.0;
+    /** The number of different steps in a stride. */
+    private static final int STEPS = 2;
 
     private static final int IDLE_ROW = 0;
     private static final int FIRST_STEP_ROW = 1;
@@ -131,16 +138,19 @@ public enum CreatureSheet {
 
     private final Species species;
     private final String file;
+    private final Rgba fallbackColor;
 
     /**
      * Creates a sheet.
      *
-     * @param species the species the sheet draws
-     * @param file    the file name under the entities folder
+     * @param species       the species the sheet draws
+     * @param file          the file name under the entities folder
+     * @param fallbackColor the colour of the circle drawn for the species when its sheet is missing
      */
-    CreatureSheet(Species species, String file) {
+    CreatureSheet(Species species, String file, Rgba fallbackColor) {
         this.species = species;
         this.file = file;
+        this.fallbackColor = fallbackColor;
     }
 
     /** Builds the lookup by species. */
@@ -172,14 +182,33 @@ public enum CreatureSheet {
         return file;
     }
 
+    /** @return the colour of the circle drawn for the species when its sheet is missing, one for each species */
+    public Rgba fallbackColor() {
+        return fallbackColor;
+    }
+
     /** @return how many rows the sheet has, one for each pose */
     public abstract int poses();
 
     /**
-     * Gives the row that shows a creature in a pose.
+     * Gives the row that shows a creature in a pose. The pose is passed as plain values so that picking a frame for
+     * every creature of every frame allocates nothing.
      *
-     * @param pose what the creature is doing
+     * @param action what the creature is doing
+     * @param stride 0 or 1, which of the two steps of a walk or a hop is shown, see {@link #strideOf(double)}
+     * @param afloat whether the creature stands on a water tile
      * @return the row, 0 to {@link #poses()} minus 1
      */
-    public abstract int row(CreaturePose pose);
+    public abstract int row(CreatureAction action, int stride, boolean afloat);
+
+    /**
+     * Gives which leg of the stride a creature is on. It follows the distance walked, so the legs keep pace with the
+     * ground at every speed and a creature that stands still keeps its step.
+     *
+     * @param distanceWalked how far the creature has walked, in tiles
+     * @return 0 or 1
+     */
+    public static int strideOf(double distanceWalked) {
+        return (int) (distanceWalked * STRIDES_PER_TILE) % STEPS;
+    }
 }

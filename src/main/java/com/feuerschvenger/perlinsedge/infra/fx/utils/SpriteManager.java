@@ -315,13 +315,16 @@ public final class SpriteManager {
         slimeFrames = List.copyOf(frames);
     }
 
-    /** Loads the frames of every creature sheet, leaving out a species whose art is missing or not a whole sheet. */
+    /**
+     * Loads the frames of every creature sheet, leaving out a species whose art is missing or not a whole sheet. Such
+     * a species is drawn as a circle in the colour its sheet gives it, see {@link CreatureSheet#fallbackColor()}.
+     */
     private void loadCreatureSheets() {
         for (CreatureSheet sheet : CreatureSheet.values()) {
             final String path = AssetPaths.entitySheet(sheet.file());
             final var image = loadImage(path);
             if (image == null) {
-                log.info("No creature sheet at {}, the stand-in circle is drawn", path);
+                log.warn("No creature sheet at {}, the circle of {} is drawn", path, sheet.species());
                 continue;
             }
             final var frames = CreatureFrames.slice(image, sheet.poses());
@@ -518,7 +521,7 @@ public final class SpriteManager {
      * @return the frame, or null when the species has no sheet
      */
     public Image getCreatureFrame(Species species, int row, Facing facing) {
-        final List<List<Image>> frames = creatureFrames.get(species);
+        final var frames = creatureFrames.get(species);
         if (frames == null || row < 0 || row >= frames.size()) {
             return null;
         }

@@ -4,7 +4,6 @@ import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ShadowList;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ZoomSteps;
-import com.feuerschvenger.perlinsedge.infra.fx.utils.CreaturePose;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.CreatureSheet;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SilhouetteSprites;
@@ -16,8 +15,8 @@ import javafx.scene.paint.Color;
 /**
  * The art of a creature drawn from a {@link CreatureSheet}: the frame follows what the creature is doing and the way it
  * faces, it stands on the centre of its tile on whole screen pixels like the player, and its shadow is cast from the
- * frame itself. A creature whose sheet is missing is drawn as a circle in its own colour, so it stays visible and
- * clickable, and casts an oval.
+ * frame itself. A creature whose sheet is missing is drawn as a circle in the colour of its species, so it stays
+ * visible and clickable, and casts an oval.
  */
 final class SheetArt implements CreatureArt {
 
@@ -27,6 +26,12 @@ final class SheetArt implements CreatureArt {
     private static final double FALLBACK_SIZE = 30.0;
     /** Width of the oval shadow of the circle, as a share of its diameter. */
     private static final double FALLBACK_SHADOW_FRACTION = 0.8;
+    /** The share of the shadow opacity the oval of the circle casts: all of it. */
+    private static final double FALLBACK_SHADOW_OPACITY = 1.0;
+    /** How wide the shadow of a sheet frame is relative to the frame: the whole width. */
+    private static final double SILHOUETTE_WIDTH_FACTOR = 1.0;
+    /** The share of the shadow opacity a sheet frame casts: all of it. */
+    private static final double SILHOUETTE_FADE = 1.0;
 
     private final CreatureSheet sheet;
 
@@ -48,8 +53,9 @@ final class SheetArt implements CreatureArt {
      */
     @Override
     public Image frame(Creature creature, boolean afloat) {
+        final var stride = CreatureSheet.strideOf(creature.getDistanceWalked());
         return SpriteManager.getInstance().getCreatureFrame(sheet.species(),
-                sheet.row(CreaturePose.of(creature, afloat)), creature.getFacing());
+                sheet.row(creature.getAction(), stride, afloat), creature.getFacing());
     }
 
     /** Draws the frame with its bottom centre on the tile centre, or the circle when there is no frame. */
@@ -57,7 +63,7 @@ final class SheetArt implements CreatureArt {
     public void draw(GraphicsContext gc, double screenX, double screenY, double zoom, Creature creature, Image frame,
                      double gameTime) {
         if (frame == null) {
-            drawFallback(gc, screenX, screenY, zoom, creature);
+            drawFallback(gc, screenX, screenY, zoom);
             return;
         }
         final double scale = ZoomSteps.integerArtScale(zoom);
@@ -75,19 +81,19 @@ final class SheetArt implements CreatureArt {
         if (frame == null) {
             final double size = FALLBACK_SIZE * zoom;
             shadows.add(screenX, screenY + size * HALF,
-                    size * FALLBACK_SHADOW_FRACTION / ZoomSteps.integerArtScale(zoom), 1.0);
+                    size * FALLBACK_SHADOW_FRACTION / ZoomSteps.integerArtScale(zoom), FALLBACK_SHADOW_OPACITY);
             return;
         }
         final double halfTileHeight = CONFIG.graphics().getTileHalfHeight() * zoom;
         final var silhouette = SilhouetteSprites.of(frame);
-        shadows.addSilhouette(screenX, screenY + halfTileHeight, silhouette, silhouette.height(), 1.0, 1.0);
+        shadows.addSilhouette(screenX, screenY + halfTileHeight, silhouette, silhouette.height(),
+                SILHOUETTE_WIDTH_FACTOR, SILHOUETTE_FADE);
     }
 
-    /** Draws a creature without art as a circle in its colour. */
-    private static void drawFallback(GraphicsContext gc, double screenX, double screenY, double zoom,
-                                     Creature creature) {
+    /** Draws a creature without art as a circle in the colour of its species. */
+    private void drawFallback(GraphicsContext gc, double screenX, double screenY, double zoom) {
         final double size = FALLBACK_SIZE * zoom;
-        gc.setFill(FxColors.toFx(creature.getColor()));
+        gc.setFill(FxColors.toFx(sheet.fallbackColor()));
         gc.setStroke(Color.BLACK);
         gc.setLineWidth(zoom);
         gc.fillOval(screenX - size * HALF, screenY - size * HALF, size, size);

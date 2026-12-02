@@ -39,4 +39,23 @@ public interface CreatureMovementStrategy {
     default boolean isRushing() {
         return false;
     }
+
+    /**
+     * Tells whether the creature is in the air during a hop, which a drawing shows with a stretched body and a
+     * smaller shadow. It is false by default, for a strategy that keeps its creature on the ground.
+     *
+     * @return true while the creature is in the air
+     */
+    default boolean isJumping() {
+        return false;
+    }
+
+    /**
+     * Gives how far the hop in the air has gone. It is zero by default, for a strategy that never leaves the ground.
+     *
+     * @return from 0.0 at take-off to 1.0 at landing, 0.0 on the ground
+     */
+    default double getJumpPhase() {
+        return 0.0;
+    }
 }

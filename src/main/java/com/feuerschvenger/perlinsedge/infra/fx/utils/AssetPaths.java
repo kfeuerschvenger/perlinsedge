@@ -28,11 +28,11 @@ public final class AssetPaths {
     /** The sheet with the player frames. */
     public static final String PLAYER_SHEET = BASE + "entities/player.png";
 
-    /** The strip with the slime frames. */
-    public static final String SLIME_STRIP = BASE + "entities/slime-1.png";
-
     /** The folder of the sheets and strips of the creatures and the player. */
     private static final String ENTITIES = BASE + "entities/";
+
+    /** The strip with the slime frames. */
+    public static final String SLIME_STRIP = ENTITIES + "slime-1.png";
 
     /** The full heart icon. */
     public static final String HEART_FULL = BASE + "gui/heart-full.png";

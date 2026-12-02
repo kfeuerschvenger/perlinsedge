@@ -27,15 +27,15 @@ public final class CreatureFrames {
      *         when the sheet is not a whole number of cells in both directions
      */
     public static List<List<Image>> slice(Image sheet, int poses) {
-        final int width = (int) sheet.getWidth();
-        final int height = (int) sheet.getHeight();
-        final PixelReader reader = sheet.getPixelReader();
+        final var width = (int) sheet.getWidth();
+        final var height = (int) sheet.getHeight();
+        final var reader = sheet.getPixelReader();
         if (reader == null || poses <= 0 || width % CreatureSheet.COLUMNS != 0 || height % poses != 0) {
             return List.of();
         }
-        final int cellWidth = width / CreatureSheet.COLUMNS;
-        final int cellHeight = height / poses;
-        final List<List<Image>> rows = new ArrayList<>(poses);
+        final var cellWidth = width / CreatureSheet.COLUMNS;
+        final var cellHeight = height / poses;
+        final var rows = new ArrayList<List<Image>>(poses);
         for (int row = 0; row < poses; row++) {
             rows.add(facings(reader, row * cellHeight, cellWidth, cellHeight));
         }
@@ -44,11 +44,11 @@ public final class CreatureFrames {
 
     /** Cuts the front and the back of one row and lays out its four facings. */
     private static List<Image> facings(PixelReader reader, int top, int cellWidth, int cellHeight) {
-        final Image front = new WritableImage(reader, 0, top, cellWidth, cellHeight);
-        final Image back = new WritableImage(reader, cellWidth, top, cellWidth, cellHeight);
-        final List<Image> frames = new ArrayList<>(Facing.values().length);
+        final var front = new WritableImage(reader, 0, top, cellWidth, cellHeight);
+        final var back = new WritableImage(reader, cellWidth, top, cellWidth, cellHeight);
+        final var frames = new ArrayList<Image>(Facing.values().length);
         for (Facing facing : Facing.values()) {
-            final Image drawn = facing.facesAway() ? back : front;
+            final var drawn = facing.facesAway() ? back : front;
             frames.add(facing.facesLeft() ? mirrored(drawn) : drawn);
         }
         return List.copyOf(frames);
@@ -56,10 +56,10 @@ public final class CreatureFrames {
 
     /** Returns the image flipped from left to right. */
     private static Image mirrored(Image source) {
-        final int width = (int) source.getWidth();
-        final int height = (int) source.getHeight();
-        final PixelReader reader = source.getPixelReader();
-        final WritableImage flipped = new WritableImage(width, height);
+        final var width = (int) source.getWidth();
+        final var height = (int) source.getHeight();
+        final var reader = source.getPixelReader();
+        final var flipped = new WritableImage(width, height);
         final var writer = flipped.getPixelWriter();
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {

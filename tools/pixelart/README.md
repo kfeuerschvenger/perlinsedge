@@ -93,7 +93,7 @@ python -I -B tools/pixelart/creatures.py <out dir> [preview dir]
 | `duck.png` | 12x10 | idle on land, swim, flap |
 | `frog.png` | 10x8 | idle, hop |
 
-The game picks the row from what the creature is doing, see `CreatureSheet`: the walk and hop rows alternate with the distance walked, the duck shows its swim row on a water tile and its flap row while it flees, and the boar shows its charge row while it chases. A sheet that is missing, or whose size is not a whole number of cells, leaves its species drawn as a circle in its own colour. The optional preview folder gets each sheet at 8x over grass green.
+The game picks the row from what the creature is doing, see `CreatureSheet`: the walk and hop rows alternate with the distance walked, the duck shows its swim row on a water tile and its flap row while it flees, and the boar shows its charge row while it chases. A sheet that is missing, or whose size is not a whole number of cells, leaves its species drawn as a circle in the colour set for it in `CreatureSheet`, and logs a warning. The optional preview folder gets each sheet at 8x over grass green.
 
 ## Raw layout
 

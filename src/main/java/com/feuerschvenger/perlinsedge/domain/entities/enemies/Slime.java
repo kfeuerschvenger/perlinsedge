@@ -111,6 +111,7 @@ public class Slime extends Enemy {
      *
      * @return the phase, from 0 up to but not including 1
      */
+    @Override
     public double getBreathPhase() {
         return breathPhase;
     }
@@ -155,6 +156,7 @@ public class Slime extends Enemy {
      *
      * @return 0 when the slime is not squashing, rising to 1 at the moment of the strike
      */
+    @Override
     public double getWindupProgress() {
         return strike.getWindupProgress();
     }

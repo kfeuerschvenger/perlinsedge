@@ -19,11 +19,11 @@ import com.feuerschvenger.perlinsedge.domain.world.time.SunScreenMapping;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.BuildingPreview;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CameraView;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CanvasView;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CreatureArt;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildGridPainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingHealthBar;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDamageNumbersPainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDebugDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CreatureArt;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxCreaturePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxHurtGlow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxObjectShadows;
@@ -707,26 +707,26 @@ public class FxRenderer {
      * shadow reaches into the view, which a creature just outside it can still do.
      */
     private void queueCreature(FrameState f, Creature creature, double alpha) {
-        final double creatureInterpX = creature.getInterpolatedX(alpha);
-        final double creatureInterpY = creature.getInterpolatedY(alpha);
+        final var creatureInterpX = creature.getInterpolatedX(alpha);
+        final var creatureInterpY = creature.getInterpolatedY(alpha);
 
-        final double creatureScreenX = (creatureInterpX - creatureInterpY) * f.halfTileWidth + f.offsetX;
-        final double creatureScreenY = (creatureInterpX + creatureInterpY) * f.halfTileHeight + f.offsetY;
-        final boolean inView = ScreenCulling.isCreatureVisible(creatureScreenX, creatureScreenY, f.tileWidth,
+        final var creatureScreenX = (creatureInterpX - creatureInterpY) * f.halfTileWidth + f.offsetX;
+        final var creatureScreenY = (creatureInterpX + creatureInterpY) * f.halfTileHeight + f.offsetY;
+        final var inView = ScreenCulling.isCreatureVisible(creatureScreenX, creatureScreenY, f.tileWidth,
                 f.tileHeight, canvas.getWidth(), canvas.getHeight());
-        final boolean shadowReaches = f.castShadows && FxShadowHelper.canReach(creatureScreenX, creatureScreenY,
+        final var shadowReaches = f.castShadows && FxShadowHelper.canReach(creatureScreenX, creatureScreenY,
                 canvas.getWidth(), canvas.getHeight(), shadowReach, shadowBottomReach);
         if (!inView && !shadowReaches) {
             return;
         }
-        final CreatureArt art = FxCreaturePainter.artOf(creature.species());
-        final Image frame = art.frame(creature, isAfloat(f.map, creature));
+        final var art = FxCreaturePainter.artOf(creature.species());
+        final var creatureFrame = art.frame(creature, isAfloat(f.map, creature));
         if (inView) {
-            final double creatureDrawDepth = creatureScreenY + (f.halfTileHeight * 1.5);
-            renderQueue.add(creatureScreenX, creatureScreenY, creatureDrawDepth, creature, frame, false, null);
+            final var creatureDrawDepth = creatureScreenY + (f.halfTileHeight * 1.5);
+            renderQueue.add(creatureScreenX, creatureScreenY, creatureDrawDepth, creature, creatureFrame, false, null);
         }
         if (shadowReaches) {
-            art.addShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom, creature, frame,
+            art.addShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom, creature, creatureFrame,
                     currentFrameGameTime);
         }
     }
