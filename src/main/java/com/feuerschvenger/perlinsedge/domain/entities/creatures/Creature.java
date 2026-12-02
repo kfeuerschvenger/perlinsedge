@@ -25,12 +25,17 @@ public abstract class Creature extends Entity {
     protected double attackTimer;
     protected final CreatureMovementStrategy movementStrategy;
     protected final CreatureAttackStrategy attackStrategy;
+    /** The way the creature faces, taken from its last step. */
     private Facing facing = Facing.DOWN_RIGHT;
+    /** Seconds since the creature last took a step. */
     private double secondsSinceMoved = MOVE_HOLD_SECONDS;
+    /** How far the creature has walked since it was created, in tiles. */
     private double distanceWalked;
+    /** The windup, the breath and the hop of the creature. */
+    private final CreatureBody body;
 
     /**
-     * Creates a creature.
+     * Creates a creature with the still body.
      *
      * @param startX           initial x-coordinate (tile position)
      * @param startY           initial y-coordinate (tile position)
@@ -42,7 +47,27 @@ public abstract class Creature extends Entity {
      */
     protected Creature(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
                        CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy) {
+        this(startX, startY, maxHealth, attackDamage, attackCooldown, movementStrategy, attackStrategy,
+                CreatureBody.still());
+    }
+
+    /**
+     * Creates a creature with a body of its own.
+     *
+     * @param startX           initial x-coordinate (tile position)
+     * @param startY           initial y-coordinate (tile position)
+     * @param maxHealth        maximum health points
+     * @param attackDamage     base damage per attack
+     * @param attackCooldown   time between attacks (seconds)
+     * @param movementStrategy movement behaviour
+     * @param attackStrategy   attack behaviour
+     * @param body             the windup, the breath and the hop of the creature
+     */
+    protected Creature(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
+                       CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy,
+                       CreatureBody body) {
         super(startX, startY, maxHealth);
+        this.body = body;
         this.attackDamage = attackDamage;
         this.attackCooldown = attackCooldown;
         this.attackTimer = 0.0;
@@ -100,8 +125,7 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Gives the way the creature looks on screen: the way of its last step, or the way it was built facing before it
-     * has moved.
+     * Gives the way the creature faces: the way of its last step, or the way it was built facing before it has moved.
      *
      * @return the facing
      */
@@ -110,8 +134,7 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Gives how far the creature has walked since it was created, which a drawing reads to alternate the legs by
-     * distance rather than by time, so the stride keeps pace with the ground.
+     * Gives how far the creature has walked since it was created, summing the length of every step it has taken.
      *
      * @return the distance in tiles
      */
@@ -123,7 +146,7 @@ public abstract class Creature extends Entity {
      * Gives what the creature is doing, from its own state: a blow struck in the last moments shows first, then a
      * creature that is on the move, which hurries when its movement says so, and otherwise it stands.
      *
-     * @return the action to draw
+     * @return the action
      */
     public final CreatureAction getAction() {
         if (isShowingStrike()) {
@@ -136,23 +159,13 @@ public abstract class Creature extends Entity {
     }
 
     /**
-     * Gives how far the squash that telegraphs the next strike has gone, which a drawing reads to wind the body up.
-     * It is zero by default, for a creature that gives no such warning.
+     * Gives the state of the body of the creature: its windup, its breath and its hop. A creature whose body does
+     * none of this has the still body.
      *
-     * @return 0 when the creature is not winding up, rising to 1 at the moment of the strike
+     * @return the body
      */
-    public double getWindupProgress() {
-        return 0.0;
-    }
-
-    /**
-     * Gives where in its breath the creature is at clock zero, which a drawing reads to breathe it out of step with
-     * its neighbours. It is zero by default, for a creature that does not breathe.
-     *
-     * @return the phase, from 0 up to but not including 1
-     */
-    public double getBreathPhase() {
-        return 0.0;
+    public final CreatureBody body() {
+        return body;
     }
 
     /**

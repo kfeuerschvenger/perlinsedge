@@ -160,7 +160,6 @@ public class SlimeMovementStrategy implements CreatureMovementStrategy {
     }
 
     /** @return true while the slime is in the air during a hop */
-    @Override
     public boolean isJumping() { return isJumping; }
 
     /** @return true while the slime is chasing the player */
@@ -181,7 +180,6 @@ public class SlimeMovementStrategy implements CreatureMovementStrategy {
     public void alert() { leash.alert(); }
 
     /** @return how far the hop in the air has gone, from 0.0 at take-off to 1.0 at landing, 0.0 on the ground */
-    @Override
     public double getJumpPhase() { return jumpPhase; }
 
     /** @return how many path searches the slime has run, for the tests */

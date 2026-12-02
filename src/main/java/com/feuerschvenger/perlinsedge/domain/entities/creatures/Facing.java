@@ -23,7 +23,9 @@ public enum Facing {
      */
     private static final double DEAD_ZONE_RATIO = 0.1;
 
+    /** Whether the creature shows its back to the viewer. */
     private final boolean away;
+    /** Whether the creature looks to the left of the screen. */
     private final boolean left;
 
     /**

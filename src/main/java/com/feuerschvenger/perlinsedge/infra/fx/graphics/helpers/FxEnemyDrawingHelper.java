@@ -2,16 +2,16 @@ package com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.strategies.CreatureMovementStrategy;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureBody;
 import com.feuerschvenger.perlinsedge.domain.strategies.SlimeMovementStrategy;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ShadowList;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.ZoomSteps;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SilhouetteSprites;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteLayout;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteManager;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
-import com.feuerschvenger.perlinsedge.infra.fx.utils.FxColors;
 
 import java.util.function.IntFunction;
 
@@ -48,10 +48,10 @@ public final class FxEnemyDrawingHelper {
         // Use slime.getRenderOffsetY() to correctly position based on its internal jump state
         final double baseDrawY = tileTopY + (halfTileHeight * 1.5) + slime.getRenderOffsetY();
 
-        final CreatureMovementStrategy slimeMove = movementOf(slime);
-        final boolean jumping = slimeMove.isJumping();
-        final Image frame = SpriteManager.getInstance().getSlimeFrame(
-                SpriteLayout.slimeFrame(jumping, slimeMove.getJumpPhase()));
+        final var body = slime.body();
+        final var jumping = body.isJumping();
+        final var frame = SpriteManager.getInstance().getSlimeFrame(
+                SpriteLayout.slimeFrame(jumping, body.getJumpPhase()));
 
         if (frame != null) {
             // The sprite rests on the point the oval is centred on, whole pixels
@@ -65,7 +65,7 @@ public final class FxEnemyDrawingHelper {
         }
 
         final double slimeSize = BASE_SLIME_SIZE * zoom;
-        drawSlimeBody(gc, tileTopX, baseDrawY, slimeSize, slime, slimeMove);
+        drawSlimeBody(gc, tileTopX, baseDrawY, slimeSize, slime, body);
     }
 
     /**
@@ -101,13 +101,13 @@ public final class FxEnemyDrawingHelper {
                                double gameTime, IntFunction<Image> frames) {
         final double halfTileHeight = CONFIG.graphics().getTileHalfHeight() * zoom;
         final double baseDrawY = tileTopY + (halfTileHeight * 1.5) + slime.getRenderOffsetY();
-        final CreatureMovementStrategy slimeMove = movementOf(slime);
-        final boolean jumping = slimeMove.isJumping();
+        final var body = slime.body();
+        final var jumping = body.isJumping();
         // Height above the resting position, which is where the shadow stays
         final double jumpHeight = jumping
-                ? Math.sin(slimeMove.getJumpPhase() * Math.PI) * SlimeMovementStrategy.JUMP_HEIGHT_FACTOR : 0.0;
+                ? Math.sin(body.getJumpPhase() * Math.PI) * SlimeMovementStrategy.JUMP_HEIGHT_FACTOR : 0.0;
         final double scale = ZoomSteps.integerArtScale(zoom);
-        final Image frame = frames.apply(SpriteLayout.slimeFrame(jumping, slimeMove.getJumpPhase()));
+        final Image frame = frames.apply(SpriteLayout.slimeFrame(jumping, body.getJumpPhase()));
         final double fade = SlimeShadow.opacity(jumpHeight, SlimeMovementStrategy.JUMP_HEIGHT_FACTOR);
         if (frame != null) {
             // The body is drawn at whole screen pixels, and the shadow is anchored and shaped from that same size
@@ -146,31 +146,26 @@ public final class FxEnemyDrawingHelper {
 
     /** Returns how wide a slime that stands still is drawn: breathing, or spread by the squash before a strike. */
     private static double restingWidthFactor(Creature slime, double gameTime) {
-        return SlimeSquash.width(slime.getWindupProgress(), SlimeSquash.breath(gameTime, slime.getBreathPhase()));
+        return SlimeSquash.width(slime.body().getWindupProgress(), SlimeSquash.breath(gameTime, slime.body().getBreathPhase()));
     }
 
     /** Returns how tall a slime that stands still is drawn: breathing, or squashed before a strike. */
     private static double restingHeightFactor(Creature slime, double gameTime) {
-        return SlimeSquash.height(slime.getWindupProgress(), SlimeSquash.breath(gameTime, slime.getBreathPhase()));
-    }
-
-    /** Returns the movement strategy of a slime, which tells whether it is in the air and how far the hop has gone. */
-    private static CreatureMovementStrategy movementOf(Creature slime) {
-        return slime.getMovementStrategy();
+        return SlimeSquash.height(slime.body().getWindupProgress(), SlimeSquash.breath(gameTime, slime.body().getBreathPhase()));
     }
 
     /**
      * Renders the slime body with dynamic shape based on movement state.
-     * @param slimeMove The SlimeMovementStrategy instance to get jump state and phase.
+     * @param body The body of the slime, which tells whether it is in the air and how far the hop has gone.
      */
     private static void drawSlimeBody(GraphicsContext gc, double centerX, double centerY,
-                                      double size, Creature slime, CreatureMovementStrategy slimeMove) {
+                                      double size, Creature slime, CreatureBody body) {
         double width;
         double height;
 
-        if (slimeMove.isJumping()) {
+        if (body.isJumping()) {
             // Dynamic squash/stretch during jumps
-            final double jumpPhase = slimeMove.getJumpPhase();
+            final double jumpPhase = body.getJumpPhase();
             final double scaleFactor = 1.0 + Math.sin(jumpPhase * Math.PI) * JUMP_SCALE_FACTOR;
             width = size * scaleFactor;
             height = size / scaleFactor;

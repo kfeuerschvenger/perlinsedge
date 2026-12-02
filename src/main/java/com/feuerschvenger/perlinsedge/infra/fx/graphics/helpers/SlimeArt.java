@@ -8,7 +8,7 @@ import javafx.scene.image.Image;
 /**
  * The art of the slime, which is not a sheet of poses: it squashes, breathes and jumps from its own strip, so it draws
  * itself through {@link FxEnemyDrawingHelper}. It reads the jump, the breath and the windup of the creature through the
- * creature itself, so it needs no knowledge of the class behind the species.
+ * body of the creature, so it needs no knowledge of the class behind the species.
  */
 final class SlimeArt implements CreatureArt {
 
