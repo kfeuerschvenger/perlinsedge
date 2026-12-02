@@ -218,6 +218,23 @@ public class Tile {
     }
 
     /**
+     * Tells whether a flying projectile stops at this tile: a resource such as a tree or a rock, a building that
+     * blocks movement, or terrain such as a mountain. Water does not stop a shot, and neither does a floor or an open
+     * gate, so this is not the same question as {@link #isWalkable()}.
+     *
+     * @return true when a projectile cannot cross the tile
+     */
+    public boolean blocksProjectiles() {
+        if (hasResource()) {
+            return true;
+        }
+        if (hasBuilding() && building.blocksProjectiles()) {
+            return true;
+        }
+        return type.blocksProjectiles();
+    }
+
+    /**
      * Checks if this tile can have a building placed on it, considering current state.
      * This does NOT check if the player has resources, only tile validity.
      * @return True if a building can potentially be placed, false otherwise.

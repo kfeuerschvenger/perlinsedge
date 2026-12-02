@@ -55,6 +55,16 @@ public abstract class Building {
     }
 
     /**
+     * Tells whether a flying projectile stops at this building. A building that blocks movement blocks a shot too, so
+     * a closed gate stops an arrow and an open one lets it through.
+     *
+     * @return true when a projectile cannot pass the tile the building stands on
+     */
+    public boolean blocksProjectiles() {
+        return isSolid;
+    }
+
+    /**
      * Sets the light the building gives.
      *
      * @param light the light, or null for a building that gives none
