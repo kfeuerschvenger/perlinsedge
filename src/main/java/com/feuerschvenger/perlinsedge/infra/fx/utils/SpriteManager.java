@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -550,10 +551,12 @@ public final class SpriteManager {
      * Retrieves the frame of an arrow that points one way.
      *
      * @param direction the index of the direction, see {@link ProjectileFrames#frameOf}
-     * @return the frame, or null when there is no arrow art
+     * @return the frame, or empty when there is no arrow art for that direction
      */
-    public Image getArrowFrame(int direction) {
-        return direction >= 0 && direction < arrowFrames.size() ? arrowFrames.get(direction) : null;
+    public Optional<Image> getArrowFrame(int direction) {
+        return direction >= 0 && direction < arrowFrames.size()
+                ? Optional.of(arrowFrames.get(direction))
+                : Optional.empty();
     }
 
     /**

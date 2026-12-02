@@ -2,7 +2,6 @@ package com.feuerschvenger.perlinsedge.infra.fx.graphics;
 
 import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
-import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.Building;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
@@ -15,14 +14,12 @@ import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.BuildingPreview;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CameraView;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingHealthBar;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxCreaturePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxItemDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxPlayerDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxProjectilePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxResourceFallbackPainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxTileDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.HealthBarMark;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SelfDrawing;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.TileHighlight;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.AssetPaths;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.BuildingSprites;
@@ -153,16 +150,14 @@ final class FxRenderableDrawer {
             drawPlayer(r);
         } else if (object instanceof Creature) {
             drawCreature(r);
-        } else if (object instanceof Projectile) {
-            FxProjectilePainter.draw(gc, r.screenX(), r.screenY(), camera.getZoom(), r.sprite());
         } else if (object instanceof DroppedItem) {
             drawDroppedItem(r);
         } else if (object instanceof TileHighlight h) {
             drawHighlightTile(h);
         } else if (object instanceof BuildingPreview bp) {
             drawBuildingGhost(bp, r);
-        } else if (object instanceof HealthBarMark mark) {
-            FxBuildingHealthBar.draw(gc, mark, ZoomSteps.integerArtScale(camera.getZoom()));
+        } else if (object instanceof SelfDrawing art) {
+            art.draw(gc, r.screenX(), r.screenY(), camera.getZoom());
         }
     }
 

@@ -11,13 +11,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Renders the arrow through the painter into a small canvas. A sheet frame is told from the stand-in dot by painting the
- * same arrow again with the frame withheld: the dot is filled with a colour no frame uses, and the frame paints its
- * opaque pixels and nothing else.
+ * Renders the arrow through the painter into a small canvas. A sheet frame is told from the stand-in dot by painting
+ * the dot's art too: the dot is filled with a colour no frame uses, and the frame paints its opaque pixels and
+ * nothing else.
  */
 class FxProjectilePainterRenderTest {
 
@@ -35,11 +34,15 @@ class FxProjectilePainterRenderTest {
     /** Colour tolerance when looking for the dot. */
     private static final int DOT_TOLERANCE = 8;
 
-    private static CanvasProbe draw(Image frame) {
+    private static CanvasProbe draw(SelfDrawing art) {
         return CanvasProbe.render(SIZE, SIZE, gc -> {
             gc.setImageSmoothing(false);
-            FxProjectilePainter.draw(gc, ANCHOR_X, ANCHOR_Y, ZOOM, frame);
+            art.draw(gc, ANCHOR_X, ANCHOR_Y, ZOOM);
         });
+    }
+
+    private static Image frameOf(int direction) {
+        return SpriteManager.getInstance().getArrowFrame(direction).orElseThrow();
     }
 
     private static int opaquePixels(Image frame) {
@@ -60,11 +63,10 @@ class FxProjectilePainterRenderTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7})
     void everyDirectionDrawsItsSheetFrameAndNotTheStandInDot(int direction) {
-        final Image frame = SpriteManager.getInstance().getArrowFrame(direction);
+        final Image frame = frameOf(direction);
 
-        assertNotNull(frame, "no arrow frame for direction " + direction);
-        final CanvasProbe sprite = draw(frame);
-        final CanvasProbe dot = draw(null);
+        final CanvasProbe sprite = draw(FxProjectilePainter.framed(frame));
+        final CanvasProbe dot = draw(FxProjectilePainter.dot());
 
         final double expected = opaquePixels(frame) * ART_SCALE * ART_SCALE;
         assertEquals(expected, sprite.painted(), expected * EDGE_TOLERANCE,
@@ -75,9 +77,7 @@ class FxProjectilePainterRenderTest {
 
     @Test
     void theArrowIsCentredOnTheTileAndRaisedAboveTheGround() {
-        final Image frame = SpriteManager.getInstance().getArrowFrame(0);
-
-        final CanvasProbe sprite = draw(frame);
+        final CanvasProbe sprite = draw(FxProjectilePainter.framed(frameOf(0)));
 
         final int half = ProjectileFrames.CELL * ART_SCALE / 2;
         final int inCell = sprite.painted(ANCHOR_X - half, ANCHOR_Y - half, ANCHOR_X + half, ANCHOR_Y + half);
@@ -88,6 +88,6 @@ class FxProjectilePainterRenderTest {
 
     @Test
     void theStandInDotIsDrawnWhenTheArtIsMissing() {
-        assertTrue(draw(null).painted() > 0);
+        assertTrue(draw(FxProjectilePainter.dot()).painted() > 0);
     }
 }

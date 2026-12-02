@@ -2,7 +2,6 @@ package com.feuerschvenger.perlinsedge.infra.fx.graphics;
 
 import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
-import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.Building;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
@@ -27,10 +26,12 @@ import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDamageNumbersP
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDebugDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxHurtGlow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxObjectShadows;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxProjectilePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxShadowHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxShadowPass;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxSkyTint;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.HealthBarMark;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SelfDrawing;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SunShadow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.TileHighlight;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.AssetPaths;
@@ -54,7 +55,9 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Renders an isometric tile map with frustum culling optimization.
@@ -155,6 +158,8 @@ public class FxRenderer {
     private final FxSkyTint skyTint = new FxSkyTint();
     /** Draws what the queues hold. */
     private final FxRenderableDrawer drawer;
+    /** The art of an arrow for each direction it can point in, a dot where the frame is missing. */
+    private final List<SelfDrawing> arrowArt;
     /** The values of the frame being drawn, written at the start of every frame. */
     private final FrameState frame = new FrameState();
     /** The palm or cactus choice of the desert trees, worked out once per tree instead of once per frame. */
@@ -206,6 +211,11 @@ public class FxRenderer {
         this.gameState = gameState;
         this.spriteManager = SpriteManager.getInstance();
         this.drawer = new FxRenderableDrawer(gc, camera, gameState, spriteManager);
+        this.arrowArt = IntStream.range(0, ProjectileFrames.DIRECTIONS)
+                .mapToObj(direction -> spriteManager.getArrowFrame(direction)
+                        .map(FxProjectilePainter::framed)
+                        .orElseGet(FxProjectilePainter::dot))
+                .toList();
     }
 
     /**
@@ -742,17 +752,17 @@ public class FxRenderer {
     private void queueProjectiles(FrameState f, double alpha) {
         final var shots = gameState.getProjectiles();
         for (int i = 0, count = shots.size(); i < count; i++) {
-            final Projectile shot = shots.get(i);
-            final double shotX = shot.getInterpolatedX(alpha);
-            final double shotY = shot.getInterpolatedY(alpha);
-            final double screenX = (shotX - shotY) * f.halfTileWidth + f.offsetX;
-            final double screenY = (shotX + shotY) * f.halfTileHeight + f.offsetY;
+            final var shot = shots.get(i);
+            final var shotX = shot.getInterpolatedX(alpha);
+            final var shotY = shot.getInterpolatedY(alpha);
+            final var screenX = (shotX - shotY) * f.halfTileWidth + f.offsetX;
+            final var screenY = (shotX + shotY) * f.halfTileHeight + f.offsetY;
             if (ScreenCulling.isCreatureVisible(screenX, screenY, f.tileWidth, f.tileHeight, canvas.getWidth(),
                     canvas.getHeight())) {
-                final Image frame = spriteManager.getArrowFrame(ProjectileFrames.frameOf(shot.directionX(),
-                        shot.directionY(), f.halfTileWidth, f.halfTileHeight));
-                renderQueue.add(screenX, screenY, screenY + f.halfTileHeight * PROJECTILE_DEPTH_HALF_TILES, shot,
-                        frame, false, null);
+                final var art = arrowArt.get(ProjectileFrames.frameOf(shot.directionX(), shot.directionY(),
+                        f.halfTileWidth, f.halfTileHeight));
+                renderQueue.add(screenX, screenY, screenY + f.halfTileHeight * PROJECTILE_DEPTH_HALF_TILES, art,
+                        null, false, null);
             }
         }
     }

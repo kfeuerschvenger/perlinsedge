@@ -11,8 +11,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How the arrow strip is cut and which frame points the way a shot flies. */
@@ -54,10 +52,10 @@ class ProjectileFramesTest {
     @Test
     void theSpriteManagerHoldsAFrameForEveryDirectionAndNoneBeyond() {
         for (var direction = 0; direction < ProjectileFrames.DIRECTIONS; direction++) {
-            assertNotNull(SpriteManager.getInstance().getArrowFrame(direction), "direction " + direction);
+            assertTrue(SpriteManager.getInstance().getArrowFrame(direction).isPresent(), "direction " + direction);
         }
-        assertNull(SpriteManager.getInstance().getArrowFrame(-1));
-        assertNull(SpriteManager.getInstance().getArrowFrame(ProjectileFrames.DIRECTIONS));
+        assertTrue(SpriteManager.getInstance().getArrowFrame(-1).isEmpty());
+        assertTrue(SpriteManager.getInstance().getArrowFrame(ProjectileFrames.DIRECTIONS).isEmpty());
     }
 
     /** The mean position of the pixels of an image that have one of the colours. */
@@ -87,7 +85,7 @@ class ProjectileFramesTest {
         for (var direction = 0; direction < ProjectileFrames.DIRECTIONS; direction++) {
             final int index = direction;
             final boolean headLeads = FxToolkitSupport.onFx(() -> {
-                final Image frame = SpriteManager.getInstance().getArrowFrame(index);
+                final Image frame = SpriteManager.getInstance().getArrowFrame(index).orElseThrow();
                 final double[] head = centroid(frame, HEAD_COLOURS);
                 final double[] feathers = centroid(frame, FEATHER_COLOURS);
                 final double angle = Math.toRadians(45.0 * index);
