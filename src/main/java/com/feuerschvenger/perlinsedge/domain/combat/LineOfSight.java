@@ -7,8 +7,8 @@ import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
  * Whether a straight line between two tiles is open to a projectile. The walk visits every tile the segment between the
  * two tile centres touches, and both tiles it grazes when it passes exactly through a corner, so a shot never slips
  * between two blocking tiles that touch diagonally. It fails on the first tile that blocks projectiles, see
- * {@link Tile#blocksProjectiles()}, and the two end tiles are not asked, since the shooter and the target stand on them.
- * The walk is the same from either end, and it allocates nothing.
+ * {@link Tile#blocksProjectiles()}, and the two end tiles are not asked, since the shooter and the target stand on
+ * them. The walk is the same from either end, and it allocates nothing.
  *
  * <p>It is a gate for deciding whether to shoot, not the flight of the shot: a projectile resolves its own path, so a
  * creature that steps into the line still takes the arrow.</p>
@@ -35,8 +35,8 @@ public final class LineOfSight {
     public static boolean clear(TileMap map, int x0, int y0, int x1, int y1) {
         final int tilesX = Math.abs(x1 - x0);
         final int tilesY = Math.abs(y1 - y0);
-        final int stepX = Integer.signum(x1 - x0);
-        final int stepY = Integer.signum(y1 - y0);
+        final var stepX = Integer.signum(x1 - x0);
+        final var stepY = Integer.signum(y1 - y0);
         var x = x0;
         var y = y0;
         var doneX = 0;
@@ -71,7 +71,19 @@ public final class LineOfSight {
         if (x == endX && y == endY) {
             return false;
         }
-        final Tile tile = map.getTile(x, y);
+        return stopsShots(map, x, y);
+    }
+
+    /**
+     * Tells whether a tile stops projectiles, which a tile outside the map does.
+     *
+     * @param map the map the tile is read from
+     * @param x   column of the tile
+     * @param y   row of the tile
+     * @return true when the tile is outside the map or blocks projectiles
+     */
+    static boolean stopsShots(TileMap map, int x, int y) {
+        final var tile = map.getTile(x, y);
         return tile == null || tile.blocksProjectiles();
     }
 }

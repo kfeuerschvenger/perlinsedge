@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -379,5 +380,110 @@ class ProjectileTest {
         assertEquals(2, shot.tileX());
         assertEquals(3, shot.tileY());
         assertFalse(shot.isDone());
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void aShotWithADirectionThatIsNotAFiniteNumberIsRefused(double aim) {
+        final var profile = arrow();
+
+        assertThrows(IllegalArgumentException.class, () -> new Projectile(player, 2.0, 2.0, aim, 1.0, profile));
+    }
+
+    @Test
+    void aShotThatSlipsBetweenTwoBlockersTouchingAtACornerIsStopped() {
+        tree(3, 2);
+        tree(2, 3);
+        final var shot = new Projectile(player, 2.0, 2.0, 1.0, 1.0, arrow());
+
+        flyUntilDone(shot);
+
+        assertEquals(Projectile.Outcome.BLOCKED, shot.outcome());
+        assertEquals(2, shot.tileX());
+        assertEquals(2, shot.tileY());
+    }
+
+    @Test
+    void aShotThatClipsTheCornerOfASingleBlockerIsStoppedWhereTheLineOfSightIsBlocked() {
+        tree(3, 2);
+        final var shot = new Projectile(player, 2.0, 2.0, 1.0, 1.0, arrow());
+
+        flyUntilDone(shot);
+
+        assertFalse(LineOfSight.clear(map, 2, 2, 4, 4));
+        assertEquals(Projectile.Outcome.BLOCKED, shot.outcome());
+    }
+
+    @Test
+    void aShotThatPassesTheCornerOfABlockerByAHairIsStoppedLikeTheLineOfSight() {
+        tree(3, 2);
+        final var shot = new Projectile(player, 2.0, 2.0, 1.0, 1.0 + 1.0e-12, arrow());
+
+        flyUntilDone(shot);
+
+        assertEquals(Projectile.Outcome.BLOCKED, shot.outcome());
+    }
+
+    @Test
+    void aShotThatPassesAWholeStepFromTheCornerOfABlockerIsNotStopped() {
+        tree(3, 2);
+        final var shot = new Projectile(player, 2.0, 2.0, 1.0, 1.1, arrow());
+
+        flyUntilDone(shot);
+
+        assertEquals(Projectile.Outcome.EXPIRED, shot.outcome());
+    }
+
+    @Test
+    void aCreatureBetweenTwoSamplesOfTheFlightAndNearTheEdgeOfReachIsHit() {
+        final var rabbit = new Rabbit(6, LANE);
+        place(rabbit, 6.125, LANE + 0.44);
+        final var shot = shotAlongTheLane();
+
+        flyUntilDone(shot);
+
+        assertEquals(Projectile.Outcome.HIT, shot.outcome());
+        assertSame(rabbit, shot.target().orElseThrow());
+    }
+
+    @Test
+    void aCreatureJustBeyondReachOfTheLineIsNotHit() {
+        final var rabbit = new Rabbit(6, LANE);
+        place(rabbit, 6.125, LANE + 0.46);
+        final var shot = shotAlongTheLane();
+
+        flyUntilDone(shot);
+
+        assertTrue(shot.target().isEmpty());
+    }
+
+    @Test
+    void aShotAimedAtATileStopsBeforeItWheneverALineOfSightToItIsBlocked() {
+        final int[][] targets = {{8, 5}, {5, 8}, {5, 5}, {8, 2}, {2, 7}, {6, 3}, {9, 5}, {8, 8}};
+        for (final int[] target : targets) {
+            for (var blockerX = 2; blockerX <= 9; blockerX++) {
+                for (var blockerY = 2; blockerY <= 9; blockerY++) {
+                    assertStopsBeforeTargetWhenBlocked(target[0], target[1], blockerX, blockerY);
+                }
+            }
+        }
+    }
+
+    /** Puts one blocker on a fresh map and checks that the shot at the target stops whenever the line of sight does. */
+    private void assertStopsBeforeTargetWhenBlocked(int targetX, int targetY, int blockerX, int blockerY) {
+        final boolean isEndTile = blockerX == 2 && blockerY == 2 || blockerX == targetX && blockerY == targetY;
+        if (isEndTile) {
+            return;
+        }
+        setUp();
+        tree(blockerX, blockerY);
+        final var shot = new Projectile(player, 2.0, 2.0, targetX - 2.0, targetY - 2.0, arrow());
+
+        flyUntilDone(shot);
+
+        if (!LineOfSight.clear(map, 2, 2, targetX, targetY)) {
+            assertEquals(Projectile.Outcome.BLOCKED, shot.outcome(),
+                    "target " + targetX + "," + targetY + " blocker " + blockerX + "," + blockerY);
+        }
     }
 }

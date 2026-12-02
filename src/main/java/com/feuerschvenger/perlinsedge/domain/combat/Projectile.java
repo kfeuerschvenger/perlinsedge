@@ -3,20 +3,21 @@ package com.feuerschvenger.perlinsedge.domain.combat;
 import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.Faction;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
-import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
-import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 
 import java.util.Optional;
 
 /**
  * A shot in flight, such as an arrow: a point that moves in a straight line over the map in tile space until it hits
- * something, meets a tile that blocks projectiles or runs out of range. A tile centre lies on whole coordinates, like the
- * position of an entity, so the point is on the tile whose centre is nearest.
+ * something, meets a tile that blocks projectiles or runs out of range. A tile centre lies on whole coordinates, like
+ * the position of an entity, so the point is on the tile whose centre is nearest.
  *
- * <p>The flight is swept in steps of at most {@link #MAX_STEP} tiles, and the point is tested against the tiles and the
- * targets after every step, so a fast shot never jumps over a thin wall or a creature. The shot carries the side of its
- * shooter, which decides what it can hit through {@link ShotTargeting}, and it never hits its own shooter. The position
- * of the previous update is kept so a drawing between two updates can interpolate, like an entity.</p>
+ * <p>The flight is swept in steps of at most {@link #MAX_STEP} tiles, and every step is a segment that is tested whole:
+ * the shot stops at the first tile the segment touches that blocks projectiles, corners included, by the same rule as
+ * {@link LineOfSight}, and it hits a target the segment passes within {@link #HIT_RADIUS} of, so a fast shot never
+ * jumps over a thin wall or a creature and never slips between two blocking tiles that touch diagonally. The shot
+ * carries the side of its shooter, which decides what it can hit through {@link ShotTargeting}, and it never hits its
+ * own shooter. The position of the previous update is kept so the position can interpolate between updates, like an
+ * entity.</p>
  */
 public final class Projectile {
 
@@ -59,6 +60,10 @@ public final class Projectile {
     private double prevX;
     /** The Y position the shot had at the start of the last update. */
     private double prevY;
+    /** The X position the shot had at the start of the step it is taking, where the segment it tests begins. */
+    private double stepFromX;
+    /** The Y position the shot had at the start of the step it is taking. */
+    private double stepFromY;
     /** How much of the range the shot can still fly, in tiles. */
     private double distanceLeft;
     /** How the flight stands. */
@@ -75,12 +80,12 @@ public final class Projectile {
      * @param aimX     the X component of the direction, which is scaled to unit length together with {@code aimY}
      * @param aimY     the Y component of the direction
      * @param profile  the speed, range, damage and ammunition policy of the shot
-     * @throws IllegalArgumentException when the direction has no length
+     * @throws IllegalArgumentException when the direction has no length or is not a finite number
      */
     public Projectile(Entity shooter, double originX, double originY, double aimX, double aimY,
                       ProjectileProfile profile) {
         final double length = Math.hypot(aimX, aimY);
-        if (length <= 0) {
+        if (!(length > 0) || !Double.isFinite(length)) {
             throw new IllegalArgumentException("a shot needs a direction to fly in");
         }
         this.shooter = shooter;
@@ -92,6 +97,8 @@ public final class Projectile {
         this.y = originY;
         this.prevX = originX;
         this.prevY = originY;
+        this.stepFromX = originX;
+        this.stepFromY = originY;
         this.distanceLeft = profile.range();
     }
 
@@ -112,8 +119,8 @@ public final class Projectile {
 
     /**
      * Flies the shot for a stretch of time: it moves along its direction in steps of at most {@link #MAX_STEP}, and
-     * stops at the first step that ends on a tile that blocks projectiles or within reach of a target. A shot that has
-     * stopped does not move again.
+     * stops at the first step whose segment touches a tile that blocks projectiles or passes within reach of a target.
+     * A shot that has stopped does not move again.
      *
      * @param deltaTime seconds to fly for
      * @param world     the map, the player and the creatures the shot can meet
@@ -132,30 +139,24 @@ public final class Projectile {
         }
     }
 
-    /** Moves the shot one step and settles what it met there. */
+    /** Moves the shot one step and settles what the segment of the step met. */
     private void advance(double step, CreatureContext world) {
-        final double openX = x;
-        final double openY = y;
+        stepFromX = x;
+        stepFromY = y;
         x += directionX * step;
         y += directionY * step;
         distanceLeft -= step;
-        if (isBlocked(world.map())) {
-            x = openX;
-            y = openY;
+        if (TileSweep.isBlocked(world.map(), stepFromX, stepFromY, x, y)) {
+            x = stepFromX;
+            y = stepFromY;
             outcome = Outcome.BLOCKED;
             return;
         }
-        final Optional<Entity> found = faction.targeting().find(this, world);
+        final var found = faction.targeting().find(this, world);
         if (found.isPresent()) {
             target = found.get();
             outcome = Outcome.HIT;
         }
-    }
-
-    /** Tells whether the tile under the shot blocks it, which a tile outside the map always does. */
-    private boolean isBlocked(TileMap map) {
-        final Tile tile = map.getTile(tileX(), tileY());
-        return tile == null || tile.blocksProjectiles();
     }
 
     /**
@@ -172,21 +173,29 @@ public final class Projectile {
      * Tells whether an entity is close enough to the shot to be hit by it.
      *
      * @param entity the entity to ask about
-     * @return true when the entity stands within {@link #HIT_RADIUS} of the shot
+     * @return true when the entity stands within {@link #HIT_RADIUS} of the segment of the step the shot just took
      */
     public boolean reaches(Entity entity) {
         return distanceSquaredTo(entity) <= HIT_RADIUS * HIT_RADIUS;
     }
 
     /**
-     * Gives the squared distance from the shot to an entity, in tiles.
+     * Gives the squared distance from the segment of the step the shot just took to an entity, in tiles.
      *
      * @param entity the entity to measure to
-     * @return the squared distance to the position of the entity
+     * @return the squared distance from the position of the entity to the nearest point of the segment
      */
     public double distanceSquaredTo(Entity entity) {
-        final double dx = entity.getPosX() - x;
-        final double dy = entity.getPosY() - y;
+        final var alongX = x - stepFromX;
+        final var alongY = y - stepFromY;
+        final var lengthSquared = alongX * alongX + alongY * alongY;
+        final var fromX = entity.getPosX() - stepFromX;
+        final var fromY = entity.getPosY() - stepFromY;
+        final var share = lengthSquared > 0
+                ? Math.clamp((fromX * alongX + fromY * alongY) / lengthSquared, 0.0, 1.0)
+                : 0.0;
+        final var dx = fromX - alongX * share;
+        final var dy = fromY - alongY * share;
         return dx * dx + dy * dy;
     }
 
@@ -201,7 +210,7 @@ public final class Projectile {
     }
 
     /**
-     * Gives the X position between the last two updates, for drawing between them.
+     * Gives the X position between the last two updates, to interpolate between updates.
      *
      * @param alpha how far between the previous update (0) and the last one (1) the frame is
      * @return the interpolated X, in tile space
@@ -211,7 +220,7 @@ public final class Projectile {
     }
 
     /**
-     * Gives the Y position between the last two updates, for drawing between them.
+     * Gives the Y position between the last two updates, to interpolate between updates.
      *
      * @param alpha how far between the previous update (0) and the last one (1) the frame is
      * @return the interpolated Y, in tile space

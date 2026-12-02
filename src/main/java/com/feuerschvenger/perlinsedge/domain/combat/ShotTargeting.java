@@ -1,7 +1,6 @@
 package com.feuerschvenger.perlinsedge.domain.combat;
 
 import com.feuerschvenger.perlinsedge.domain.entities.Entity;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 
@@ -50,7 +49,7 @@ public enum ShotTargeting {
         /** {@inheritDoc} */
         @Override
         public Optional<Entity> find(Projectile shot, CreatureContext world) {
-            final Player player = world.player();
+            final var player = world.player();
             if (player == null || player.isDead() || shot.isShooter(player) || !shot.reaches(player)) {
                 return Optional.empty();
             }
@@ -61,7 +60,7 @@ public enum ShotTargeting {
     /**
      * Finds the entity a shot hits where it is now.
      *
-     * @param shot  the shot, at the point it has just reached
+     * @param shot  the shot, with the segment of the step it has just taken
      * @param world the map, the player and the creatures
      * @return the entity within {@link Projectile#HIT_RADIUS} of the shot, empty when there is none
      */
