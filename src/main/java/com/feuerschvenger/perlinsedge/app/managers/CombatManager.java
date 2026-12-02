@@ -119,7 +119,7 @@ public class CombatManager {
         // The number shows what the hit took off, so a blow that kills a creature shows only the health it had left
         final double healthBefore = creature.getHealth();
         creature.takeDamage(player.getAttackDamage(), player);
-        gameState.getDamageNumbers().spawn(DamageNumbers.Kind.ENEMY, healthBefore - creature.getHealth(),
+        gameState.getDamageNumbers().spawn(DamageNumbers.Kind.CREATURE, healthBefore - creature.getHealth(),
                 creature.getPosX(), creature.getPosY(), gameState.getGameTime());
         if (creature.isDead()) {
             handleCreatureDeath(creature);

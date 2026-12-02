@@ -25,7 +25,7 @@ class DamageNumbersTest {
     void aNumberLivesEightTenthsOfASecondOnTheGameClock() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
 
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 10, 3, 4, 5.0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 10, 3, 4, 5.0);
 
         assertEquals(1, numbers.countActive(5.0));
         assertEquals(1, numbers.countActive(5.79));
@@ -36,7 +36,7 @@ class DamageNumbersTest {
     @Test
     void aNumberRisesTwelveArtPixelsOverItsLife() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 10, 3, 4, 2.0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 10, 3, 4, 2.0);
         DamageNumbers.Entry entry = firstActive(numbers, 2.0);
 
         assertEquals(0.0, entry.rise(2.0), 1e-9);
@@ -61,7 +61,7 @@ class DamageNumbersTest {
     @Test
     void aPausedGameClockFreezesTheNumber() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 10, 0, 0, 1.0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 10, 0, 0, 1.0);
         DamageNumbers.Entry entry = firstActive(numbers, 1.0);
 
         double riseBefore = entry.rise(1.3);
@@ -75,7 +75,7 @@ class DamageNumbersTest {
     void aHealIsShownWithAPlusSignAndAnythingElseWithoutOne() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
         numbers.spawn(DamageNumbers.Kind.HEAL, 25, 0, 0, 0);
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 12, 0, 0, 0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 12, 0, 0, 0);
 
         Set<String> texts = new HashSet<>();
         for (int i = 0; i < numbers.size(); i++) {
@@ -91,9 +91,9 @@ class DamageNumbersTest {
     void anAmountThatRoundsToNothingIsNotShown() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
 
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 0, 0, 0, 0);
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 0.4, 0, 0, 0);
-        numbers.spawn(DamageNumbers.Kind.ENEMY, -3, 0, 0, 0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 0, 0, 0, 0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 0.4, 0, 0, 0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, -3, 0, 0, 0);
 
         assertEquals(0, numbers.countActive(0));
     }
@@ -104,7 +104,7 @@ class DamageNumbersTest {
         Set<Double> offsets = new HashSet<>();
 
         for (int i = 0; i < 10; i++) {
-            numbers.spawn(DamageNumbers.Kind.ENEMY, 5, 0, 0, 0);
+            numbers.spawn(DamageNumbers.Kind.CREATURE, 5, 0, 0, 0);
         }
         for (int i = 0; i < numbers.size(); i++) {
             DamageNumbers.Entry entry = numbers.get(i);
@@ -122,7 +122,7 @@ class DamageNumbersTest {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
 
         for (int i = 0; i < DamageNumbers.CAPACITY * 3; i++) {
-            numbers.spawn(DamageNumbers.Kind.ENEMY, 1 + i, 0, 0, i * 0.001);
+            numbers.spawn(DamageNumbers.Kind.CREATURE, 1 + i, 0, 0, i * 0.001);
         }
 
         assertEquals(DamageNumbers.CAPACITY, numbers.size());
@@ -141,10 +141,10 @@ class DamageNumbersTest {
     @Test
     void aSlotThatEndedIsReusedBeforeAnActiveOneIsReplaced() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 1, 0, 0, 0.0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 1, 0, 0, 0.0);
 
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 2, 0, 0, 5.0);
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 3, 0, 0, 5.1);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 2, 0, 0, 5.0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 3, 0, 0, 5.1);
 
         assertEquals(2, numbers.countActive(5.2));
     }
@@ -152,7 +152,7 @@ class DamageNumbersTest {
     @Test
     void clearRemovesEverything() {
         DamageNumbers numbers = new DamageNumbers(new Random(1));
-        numbers.spawn(DamageNumbers.Kind.ENEMY, 5, 0, 0, 0);
+        numbers.spawn(DamageNumbers.Kind.CREATURE, 5, 0, 0, 0);
 
         numbers.clear();
 

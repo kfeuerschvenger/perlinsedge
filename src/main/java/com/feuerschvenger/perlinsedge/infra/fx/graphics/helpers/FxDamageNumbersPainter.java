@@ -48,12 +48,12 @@ public final class FxDamageNumbersPainter {
      * Gives the colour of a kind of number.
      *
      * @param kind what the number reports
-     * @return white for damage to resources, yellow for damage to enemies, red for damage to the player, green for a heal
+     * @return white for damage to resources, yellow for damage to creatures, red for damage to the player, green for a heal
      */
     public static Color color(DamageNumbers.Kind kind) {
         return switch (kind) {
             case RESOURCE -> WHITE;
-            case ENEMY -> YELLOW;
+            case CREATURE -> YELLOW;
             case PLAYER -> RED;
             case HEAL -> GREEN;
         };
