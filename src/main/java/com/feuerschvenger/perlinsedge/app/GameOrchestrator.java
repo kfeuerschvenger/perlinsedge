@@ -166,6 +166,7 @@ public class GameOrchestrator {
         leaveGame();
 
         gameState.resetGameState();
+        faunaDirector.clear();
         AppConfig.getInstance().world().setCurrentMapType(selectedMapType);
 
         var newSeed = seedSource.nextLong();
