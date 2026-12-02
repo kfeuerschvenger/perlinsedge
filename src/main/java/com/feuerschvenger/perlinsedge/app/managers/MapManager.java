@@ -2,24 +2,23 @@ package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureFactory;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.pathfinding.CreatureOccupancy;
-import com.feuerschvenger.perlinsedge.domain.utils.IsometricUtils;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaSpawner;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaTable;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.KeepOut;
 import com.feuerschvenger.perlinsedge.domain.world.generation.MapGenerator;
 import com.feuerschvenger.perlinsedge.domain.world.generation.MapRequest;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
-import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import com.feuerschvenger.perlinsedge.infra.noise.FastNoiseLiteAdapter;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 
 /**
  * Manages map generation, configuration, and creature spawning.
@@ -27,21 +26,12 @@ import java.util.function.Predicate;
  */
 @Slf4j
 public class MapManager {
-    // Configuration constants
-    private static final int MIN_WALKABLE_NEIGHBORS = 2; // Minimum adjacent walkable tiles for valid position
-
-    /** Stands for "no position found", so a search never returns null. */
-    private static final int[] NO_POSITION = new int[0];
-
-    // Tile validator predicate
-    private static final Predicate<Tile> SPAWN_VALIDATOR =
-            tile -> tile != null && tile.isWalkable();
+    /** The spawn index of the first creature of a species: nothing of the species spawned before the world starts. */
+    private static final int FIRST_SPAWN = 0;
 
     // Dependencies
     private final GameStateManager gameState;
     private final MapGenerator mapGenerator;
-    /** Draws the candidate tiles of the creature spawn search. */
-    private final Random random = new Random();
     // State
     @Getter
     private MapRequest currentRequest;
@@ -104,110 +94,56 @@ public class MapManager {
     }
 
     /**
-     * Spawns the monsters based on configuration settings.
-     * Ensures safe positioning relative to player.
+     * Spawns the monsters and the animals of the map. Every species is placed by the same seeded spawner from the seed
+     * of the world, on tiles of its own habitat, outside the start safe radius around the player and on a tile no
+     * other creature holds, so a world follows from its seed. The animals of the map type are counted by the
+     * {@link FaunaTable}, the monsters by the world configuration.
      */
     public void spawnCreatures() {
-        List<Creature> creatures = new ArrayList<>();
-        TileMap map = gameState.getCurrentMap();
-
-        int[] playerPosition = getPlayerPosition();
+        final var map = gameState.getCurrentMap();
+        final var creatures = new ArrayList<Creature>();
         // Every creature takes a tile of its own: a tile held by one already spawned is never picked again
-        final var taken = new CreatureOccupancy();
-        final var world = AppConfig.getInstance().world();
-        final int width = map.getWidth();
-        final int height = map.getHeight();
-        spawnSpecies(creatures, Species.SLIME, world.getSlimesCount(width, height), playerPosition, map, taken);
-        spawnSpecies(creatures, Species.MIMIC, world.getMimicsCount(width, height), playerPosition, map, taken);
-        spawnSpecies(creatures, Species.SKELETON, world.getSkeletonsCount(width, height), playerPosition, map, taken);
+        final var spawner = new FaunaSpawner(map, new CreatureOccupancy(), gameState.getWorldSeed());
+        final var keepOut = startKeepOut(map);
+        for (var entry : startingCounts(map).entrySet()) {
+            logSpawnAttempt(entry.getKey().name(), entry.getValue());
+            creatures.addAll(spawner.spawn(entry.getKey(), entry.getValue(), FIRST_SPAWN, keepOut));
+        }
 
         gameState.setCreatures(creatures);
         logSpawnSummary(creatures.size());
     }
 
     /**
-     * Spawns multiple creatures of a species, built by the factory.
+     * Counts what each species starts with: the monsters from the world configuration and the animals from the
+     * fauna table of the current map type, both scaled to the area of the map.
      */
-    private void spawnSpecies(List<Creature> creatures, Species species, int count,
-                              int[] playerPosition, TileMap map, CreatureOccupancy taken) {
-        logSpawnAttempt(species.name(), count);
-
-        for (var i = 0; i < count; i++) {
-            int[] position = findSafePosition(playerPosition, map, taken);
-            if (position.length > 0) {
-                final var creature = CreatureFactory.create(species, position[0], position[1]);
-                taken.sync(creature);
-                creatures.add(creature);
-            } else {
-                logSpawnFailure(species.name(), i);
-            }
-        }
-    }
-
-    /**
-     * Finds a safe spawn position considering:
-     * - Walkable terrain
-     * - Distance from player
-     * - Sufficient adjacent walkable tiles
-     * - A tile no other creature holds
-     *
-     * @return the position, or {@link #NO_POSITION} when none was found within the attempts
-     */
-    private int[] findSafePosition(int[] playerPosition, TileMap map, CreatureOccupancy taken) {
+    private static Map<Species, Integer> startingCounts(TileMap map) {
         final var world = AppConfig.getInstance().world();
-        final int maxAttempts = world.getMaxPositioningAttempts();
-        final int safeRadius = world.getStartSafeRadius(map.getWidth(), map.getHeight());
-
-        for (var attempt = 0; attempt < maxAttempts; attempt++) {
-            var x = random.nextInt(map.getWidth());
-            var y = random.nextInt(map.getHeight());
-
-            if (taken.ownerOf(x, y) == null && isValidSpawnPosition(x, y, playerPosition, safeRadius, map)) {
-                return new int[]{x, y};
-            }
+        final int width = map.getWidth();
+        final int height = map.getHeight();
+        final var counts = new EnumMap<Species, Integer>(Species.class);
+        counts.put(Species.SLIME, world.getSlimesCount(width, height));
+        counts.put(Species.MIMIC, world.getMimicsCount(width, height));
+        counts.put(Species.SKELETON, world.getSkeletonsCount(width, height));
+        for (var species : FaunaTable.animals()) {
+            counts.put(species, FaunaTable.countFor(world.getCurrentMapType(), species, width, height));
         }
-        return NO_POSITION;
+        return counts;
     }
 
     /**
-     * Validates a potential spawn position.
+     * Gives the disc around the player in which nothing spawns when a game starts.
+     *
+     * @return the start safe radius around the player, or no disc when there is no player yet
      */
-    private static boolean isValidSpawnPosition(int x, int y, int[] playerPosition, int safeRadius, TileMap map) {
-        var tile = map.getTile(x, y);
-        if (tile == null || !tile.isWalkable()) {
-            return false;
+    private KeepOut startKeepOut(TileMap map) {
+        final var player = gameState.getPlayer();
+        if (player == null) {
+            return KeepOut.NONE;
         }
-
-        if (isPositionSurrounded(x, y, map)) {
-            return false;
-        }
-
-        if (playerPosition != null) {
-            double distance = Math.hypot((double) x - playerPosition[0], (double) y - playerPosition[1]);
-            return distance >= safeRadius;
-        }
-
-        return true;
-    }
-
-    /**
-     * Checks if position has sufficient walkable neighbors.
-     */
-    private static boolean isPositionSurrounded(int x, int y, TileMap map) {
-        return IsometricUtils.isPositionSurrounded(
-                x, y, map,
-                SPAWN_VALIDATOR,
-                MIN_WALKABLE_NEIGHBORS,
-                IsometricUtils.cardinalDirections()
-        );
-    }
-
-    /**
-     * Retrieves player position if available.
-     */
-    private int[] getPlayerPosition() {
-        var player = gameState.getPlayer();
-        return (player != null) ? new int[]{player.getCurrentTileX(), player.getCurrentTileY()} : null;
+        final int radius = AppConfig.getInstance().world().getStartSafeRadius(map.getWidth(), map.getHeight());
+        return new KeepOut(player.getCurrentTileX(), player.getCurrentTileY(), radius);
     }
 
     // --- Logging Methods ---
@@ -223,10 +159,6 @@ public class MapManager {
 
     private void logSpawnAttempt(String speciesName, int count) {
         log.debug("Attempting to spawn {} {} creatures", count, speciesName);
-    }
-
-    private void logSpawnFailure(String speciesName, int index) {
-        log.debug("Failed to find position for {} #{}", speciesName, index + 1);
     }
 
     private void logSpawnSummary(int total) {

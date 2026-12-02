@@ -9,10 +9,12 @@ import com.feuerschvenger.perlinsedge.domain.world.model.TileType;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Enemies spawn on tiles of their own, in numbers that follow the area, and never near the player. */
@@ -22,6 +24,7 @@ class EnemySpawnTest {
     private static final int SIZE = 100;
     private static final int PLAYER_TILE = SIZE / 2;
     private static final int ROUNDS = 20;
+    private static final long WORLD_SEED = 99L;
     private static final int SMALL_SIZE = 40;
     /** The side of the walkable patch of the crowded map, in a world of deep water. */
     private static final int PATCH_SIDE = 5;
@@ -33,6 +36,11 @@ class EnemySpawnTest {
     private static final int SKELETONS_AT_DEFAULT_SIZE = 24;
 
     private final GameStateManager state = new GameStateManager();
+
+    /** Counts the monsters of the state, which the animals that spawn with them do not change. */
+    private long monsterCount() {
+        return state.getCreatures().stream().filter(Creature::isHostile).count();
+    }
 
     private MapManager managerOnFlatMap() {
         return managerOnFlatMap(SIZE);
@@ -83,6 +91,44 @@ class EnemySpawnTest {
         }
     }
 
+    /** Lists the species and the tile of every creature in spawn order, so two spawns compare by value. */
+    private List<String> spawnedSnapshot() {
+        return state.getCreatures().stream()
+                .map(c -> c.species() + "@" + c.getCurrentTileX() + "," + c.getCurrentTileY())
+                .toList();
+    }
+
+    @Test
+    void theSameWorldSeedSpawnsTheSameCreaturesAndAnotherSeedSpawnsOthers() {
+        final MapManager manager = managerOnFlatMap();
+        state.setWorldSeed(WORLD_SEED);
+
+        manager.spawnCreatures();
+        final var first = spawnedSnapshot();
+        manager.spawnCreatures();
+        final var second = spawnedSnapshot();
+        state.setWorldSeed(WORLD_SEED + 1);
+        manager.spawnCreatures();
+
+        assertFalse(first.isEmpty());
+        assertEquals(first, second);
+        assertNotEquals(first, spawnedSnapshot());
+    }
+
+    @Test
+    void animalsSpawnWithTheMonstersOnTilesOfTheirOwnHabitat() {
+        final MapManager manager = managerOnFlatMap();
+
+        manager.spawnCreatures();
+
+        final var animals = state.getCreatures().stream().filter(c -> !c.isHostile()).toList();
+        assertFalse(animals.isEmpty(), "a map spawns animals next to its monsters");
+        for (Creature animal : animals) {
+            assertTrue(animal.species().habitat().accepts(state.getCurrentMap(), animal.getCurrentTileX(),
+                    animal.getCurrentTileY()));
+        }
+    }
+
     @Test
     void noEnemySpawnsWithinTheStartSafeRadiusOfThePlayer() {
         final MapManager manager = managerOnFlatMap();
@@ -108,7 +154,7 @@ class EnemySpawnTest {
 
         final int expected = world.getSlimesCount(SIZE, SIZE) + world.getMimicsCount(SIZE, SIZE)
                 + world.getSkeletonsCount(SIZE, SIZE);
-        assertEquals(expected, state.getCreatures().size());
+        assertEquals(expected, monsterCount());
         assertTrue(world.getSlimesCount(SIZE, SIZE) < world.getSlimesCount(SIZE * 2, SIZE * 2));
     }
 
@@ -132,8 +178,8 @@ class EnemySpawnTest {
         final int expected = world.getSlimesCount(SMALL_SIZE, SMALL_SIZE) + world.getMimicsCount(SMALL_SIZE, SMALL_SIZE)
                 + world.getSkeletonsCount(SMALL_SIZE, SMALL_SIZE);
         assertTrue(safeRadius < AppConfig.getInstance().world().getStartSafeRadius(SIZE, SIZE));
-        assertFalse(state.getCreatures().isEmpty(), "a small map has enemies");
-        assertTrue(state.getCreatures().size() <= expected);
+        assertTrue(monsterCount() > 0, "a small map has enemies");
+        assertTrue(monsterCount() <= expected);
         for (Creature enemy : state.getCreatures()) {
             final double distance = Math.hypot(enemy.getCurrentTileX() - SMALL_SIZE / 2.0,
                     enemy.getCurrentTileY() - SMALL_SIZE / 2.0);

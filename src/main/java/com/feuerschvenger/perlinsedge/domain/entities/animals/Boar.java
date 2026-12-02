@@ -5,6 +5,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.BoarAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.BoarMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
+import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 /**
  * A heavy animal of the woods. It wanders and ignores the player until it is hurt, then chases the player and fights
@@ -14,6 +15,8 @@ import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
 public class Boar extends Animal {
     private static final double ATTACK_DAMAGE = 8.0;
     private static final double ATTACK_COOLDOWN = 1.5;
+    /** The colour of the circle a boar is drawn as while it has no sprite. */
+    private static final Rgba PLACEHOLDER_COLOUR = Rgba.BROWN;
 
     /**
      * Creates a boar that rests on a tile, which is also the home it wanders around.
@@ -43,5 +46,6 @@ public class Boar extends Animal {
     private Boar(int startX, int startY, BoarMovementStrategy movement) {
         super(startX, startY, Species.BOAR, ATTACK_DAMAGE, ATTACK_COOLDOWN, movement,
                 new BoarAttackStrategy(movement));
+        setColor(PLACEHOLDER_COLOUR);
     }
 }

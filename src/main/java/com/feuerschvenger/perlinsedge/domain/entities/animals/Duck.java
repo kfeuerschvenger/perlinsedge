@@ -4,6 +4,7 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Animal;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.AnimalMovementStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
+import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 
 /**
  * A bird of the water and its shores that runs from the player, onto the water when it can.
@@ -11,6 +12,8 @@ import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
  * shared {@link AnimalMovementStrategy}, with the numbers and the habitat of {@link Species#DUCK}.
  */
 public class Duck extends Animal {
+    /** The colour of the circle a duck is drawn as while it has no sprite. */
+    private static final Rgba PLACEHOLDER_COLOUR = Rgba.YELLOW;
 
     /**
      * Creates a duck that rests on a tile, which is also the home it wanders around.
@@ -33,5 +36,6 @@ public class Duck extends Animal {
     public Duck(int startX, int startY, int spawnIndex) {
         super(startX, startY, Species.DUCK, new AnimalMovementStrategy(Species.DUCK, startX, startY,
                 SpawnSeed.of(startX, startY, spawnIndex, SpawnSeed.Purpose.WANDER)));
+        setColor(PLACEHOLDER_COLOUR);
     }
 }
