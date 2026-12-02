@@ -154,7 +154,15 @@ public final class AppConfig {
             return countFor(SKELETONS_PER_100K_TILES, width, height);
         }
 
-        private static int countFor(int per100kTiles, int width, int height) {
+        /**
+         * Scales a density to the area of a map, which is how every creature count follows the size of the world.
+         *
+         * @param per100kTiles creatures per 100 000 tiles
+         * @param width        map width in tiles
+         * @param height       map height in tiles
+         * @return the number of creatures, rounded to the nearest whole one
+         */
+        public static int countFor(int per100kTiles, int width, int height) {
             return (int) Math.round((double) width * height * per100kTiles / TILES_PER_DENSITY_UNIT);
         }
     }
