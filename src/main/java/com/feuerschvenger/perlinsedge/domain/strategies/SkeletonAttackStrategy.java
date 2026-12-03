@@ -86,7 +86,7 @@ public class SkeletonAttackStrategy extends MeleeAttackStrategy {
     }
 
     /** Shoots an arrow at the player, and starts the cooldown only when the world takes the shot. */
-    private void shoot(Creature self, CreatureContext context) {
+    private static void shoot(Creature self, CreatureContext context) {
         final var player = context.player();
         final var profile = ProjectileProfile.monsterArrow(ARROW_DAMAGE, SHOT_MAX_TILES + OVERSHOOT_TILES);
         final var arrow = Projectile.aimedAt(self, player.getPosX(), player.getPosY(), profile);

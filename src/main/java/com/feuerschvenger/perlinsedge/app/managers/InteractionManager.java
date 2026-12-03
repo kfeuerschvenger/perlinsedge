@@ -390,17 +390,17 @@ public class InteractionManager {
             cancel();
             return;
         }
-        final int enemyX = enemy.getCurrentTileX();
-        final int enemyY = enemy.getCurrentTileY();
         final PathNode origin = player.getWalkOrigin();
         if (mode.isInPosition(origin, enemy)) {
             attackWhenArrived(player, origin, enemy, mode);
             return;
         }
-        final boolean needsNewWalk = enemyX != pending.tileX() || enemyY != pending.tileY() || !player.isMoving();
+        final int creatureX = enemy.getCurrentTileX();
+        final int creatureY = enemy.getCurrentTileY();
+        final boolean needsNewWalk = creatureX != pending.tileX() || creatureY != pending.tileY() || !player.isMoving();
         if (needsNewWalk && !chase(player, map, enemy)) {
             cancel();
-            gameState.getClickFeedback().flash(enemyX, enemyY, false, gameState.getGameTime());
+            gameState.getClickFeedback().flash(creatureX, creatureY, false, gameState.getGameTime());
         }
     }
 

@@ -40,7 +40,7 @@ public class MeleeAttackStrategy implements CreatureAttackStrategy {
      * @param self    the attacker
      * @param context what the attacker can see of the world: the map, the player and the occupancy
      */
-    protected final void strike(Creature self, CreatureContext context) {
+    protected static void strike(Creature self, CreatureContext context) {
         context.player().takeDamage(self.getAttackDamage());
         self.resetAttackCooldown();
     }

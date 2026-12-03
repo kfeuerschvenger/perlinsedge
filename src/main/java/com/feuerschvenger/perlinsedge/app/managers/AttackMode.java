@@ -3,9 +3,7 @@ package com.feuerschvenger.perlinsedge.app.managers;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
-import com.feuerschvenger.perlinsedge.domain.entities.items.RangedWeapon;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ToolStats;
-import com.feuerschvenger.perlinsedge.domain.pathfinding.InteractionPlanner;
 import com.feuerschvenger.perlinsedge.domain.pathfinding.PathNode;
 
 /**
@@ -57,89 +55,4 @@ interface AttackMode {
      * @return what came of the attack
      */
     CombatManager.Strike attack(Creature target);
-
-    /** A swing in melee, which needs the player on a tile next to the creature and always has what it needs. */
-    final class Swing implements AttackMode {
-        /** Carries out the swing. */
-        private final CombatManager combat;
-
-        /**
-         * Creates the melee mode.
-         *
-         * @param combat the combat manager that carries out the swing
-         */
-        Swing(CombatManager combat) {
-            this.combat = combat;
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public boolean isEquipped(Player player) {
-            return true;
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public String hintWhenMissing() {
-            return "";
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public boolean isInPosition(PathNode from, Creature target) {
-            return InteractionPlanner.inReach(from.x, from.y, target.getCurrentTileX(), target.getCurrentTileY());
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public CombatManager.Strike attack(Creature target) {
-            return combat.strikeCreature(target);
-        }
-    }
-
-    /** A shot from a distance, which needs ammunition and a creature that is within range and in sight. */
-    final class Shot implements AttackMode {
-        /** The message shown when the player holds a weapon that shoots but has nothing to shoot. */
-        public static final String NO_AMMUNITION_HINT = "No arrows";
-
-        /** Carries out the shot. */
-        private final CombatManager combat;
-        /** What the weapon in hand shoots. */
-        private final RangedWeapon weapon;
-
-        /**
-         * Creates the ranged mode of a weapon.
-         *
-         * @param combat the combat manager that carries out the shot
-         * @param weapon what the weapon in hand shoots
-         */
-        Shot(CombatManager combat, RangedWeapon weapon) {
-            this.combat = combat;
-            this.weapon = weapon;
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public boolean isEquipped(Player player) {
-            return player.getItemCount(weapon.ammoPerShot()) >= RangedWeapon.AMMO_PER_SHOT;
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public String hintWhenMissing() {
-            return NO_AMMUNITION_HINT;
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public boolean isInPosition(PathNode from, Creature target) {
-            return combat.canShootFrom(from, target, weapon);
-        }
-
-        /** {@inheritDoc} */
-        @Override
-        public CombatManager.Strike attack(Creature target) {
-            return combat.shootCreature(target, weapon);
-        }
-    }
 }
