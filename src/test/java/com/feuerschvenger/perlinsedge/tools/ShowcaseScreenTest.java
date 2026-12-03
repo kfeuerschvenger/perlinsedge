@@ -52,7 +52,7 @@ class ShowcaseScreenTest {
 
     /** Takes the next frame of a screen with the camera on a tile. */
     private static BufferedImage next(ShowcaseScreen screen, double x, double y) {
-        return FxToolkitSupport.onFx(() -> CaptureImages.toBuffered(screen.nextFrame(x, y)));
+        return FxToolkitSupport.onFx(() -> CaptureImages.toBuffered(screen.nextFrame(x, y, HeroSession.FRAME_SECONDS)));
     }
 
     /** The first frame of a running game is drawn the way the still image of a scene is. */

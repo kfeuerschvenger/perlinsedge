@@ -48,7 +48,7 @@ final class HeroPitch implements HeroStep {
     /** {@inheritDoc} */
     @Override
     public boolean advance(HeroGame game, double seconds) {
-        if (seconds < preview) {
+        if (!HeroTime.hasElapsed(seconds, preview)) {
             return false;
         }
         game.stage().placePreviewed();

@@ -4,6 +4,7 @@ import com.feuerschvenger.perlinsedge.app.managers.GameStateManager;
 import com.feuerschvenger.perlinsedge.app.managers.MapManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.utils.DamageNumbers;
 import com.feuerschvenger.perlinsedge.domain.world.model.SpawnPoint;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import com.feuerschvenger.perlinsedge.domain.world.time.DayCycle;
@@ -14,6 +15,8 @@ import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
+
+import java.util.Random;
 
 /**
  * Renders the world of a {@link CaptureSpec} offscreen with the renderer of the game, so a capture holds exactly what
@@ -37,7 +40,8 @@ public final class WorldCapture {
 
     /**
      * Builds the world of a spec: the map generated for its seed, the player on the spawn point, the creatures of the
-     * map type placed as a new game places them, and the sky at the time of day.
+     * map type placed as a new game places them, and the sky at the time of day. The shifts of the damage numbers are
+     * drawn from a source seeded with the seed of the spec, so the same spec always gives the same world.
      *
      * @param spec what to build
      * @return the state of the world, holding the map, the player and the creatures
@@ -47,7 +51,7 @@ public final class WorldCapture {
         final var previousType = world.getCurrentMapType();
         world.setCurrentMapType(spec.type());
         try {
-            final var state = new GameStateManager();
+            final var state = new GameStateManager(new DamageNumbers(new Random(spec.seed())));
             final var maps = new MapManager(state);
             maps.generateNewMap(maps.createMapRequest(spec.type(), spec.seed()));
             final var spawn = spawnOf(state.getCurrentMap());

@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
+import com.feuerschvenger.perlinsedge.config.LootManager;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -186,6 +188,24 @@ class ResourceManagerTest {
         state.incrementGameTime(0.9);
         manager.handleTileInteraction(player, tile);
         assertEquals(0.0, stone.secondsSinceHit(state.getGameTime()), "after the cooldown of game time the next hit lands");
+    }
+
+    /** The quantities of a drop come from the source the manager was given, so a seeded source repeats the drop. */
+    @Test
+    void theDropIsDrawnFromTheSourceTheManagerIsGiven() {
+        final long seed = 11L;
+        manager = new ResourceManager(state, (String _) -> { }, () -> new Random(seed));
+        tile.setWorldResource(new Resource(ResourceType.STONE, 1));
+        final List<String> expected = LootManager.getInstance()
+                .generateLootForResource(ResourceType.STONE, new Random(seed)).stream()
+                .map(item -> item.getType() + ":" + item.getQuantity()).toList();
+
+        hitUntilGone();
+
+        final List<String> dropped = state.getDroppedItems().stream()
+                .map(drop -> drop.getItemType() + ":" + drop.getQuantity()).toList();
+        assertFalse(expected.isEmpty());
+        assertEquals(expected, dropped);
     }
 
     @Test

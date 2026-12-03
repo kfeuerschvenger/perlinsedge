@@ -39,8 +39,9 @@ import java.util.stream.Stream;
  * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. With neither it prints the usage and
  * writes nothing, so the shipped images are only replaced on request. With {@code --hero} it plays the animated hero of
  * the showcase tick by tick, with the real game stepped by a fixed amount of time, and writes
- * {@code docs/images/showcase/hero.gif} and {@code hero.mp4} through ffmpeg, which is found at {@code --ffmpeg=<path>}
- * or the {@code FFMPEG} environment variable. An unknown or repeated flag, or {@code --menu}, {@code --showcase} or
+ * {@code docs/images/showcase/hero.gif} and {@code hero.mp4} through ffmpeg, which is found at {@code --ffmpeg=<path>},
+ * which may be a bare name found on the {@code PATH}, or the {@code FFMPEG} environment variable, and which is checked
+ * before the first frame is drawn. An unknown or repeated flag, or {@code --menu}, {@code --showcase} or
  * {@code --hero} together with any flag it does not take, is an error. Arguments, all optional:
  * {@code --types=DESERT,ISLANDS} (default every type), {@code --seeds=1,2,3} (default 1),
  * {@code --width=1024}, {@code --height=768}, {@code --zoom=1.0}, {@code --hour=10.0} (the time of day on the 24 hour

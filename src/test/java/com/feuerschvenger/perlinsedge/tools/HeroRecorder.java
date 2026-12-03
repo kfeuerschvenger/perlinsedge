@@ -47,7 +47,7 @@ final class HeroRecorder {
      * @throws IOException           when a frame cannot be written
      * @throws IllegalStateException when the script is not over after the most frames the recorder allows
      */
-    int record(HeroStory scene, Path folder) throws IOException {
+    int capture(HeroStory scene, Path folder) throws IOException {
         try {
             return ShowcaseCapture.underMapType(scene.world().type(), () -> play(scene, folder));
         } catch (UncheckedIOException e) {

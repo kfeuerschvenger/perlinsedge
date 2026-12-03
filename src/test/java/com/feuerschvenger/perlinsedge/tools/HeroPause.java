@@ -18,6 +18,6 @@ final class HeroPause implements HeroStep {
     /** {@inheritDoc} */
     @Override
     public boolean advance(HeroGame game, double seconds) {
-        return seconds >= duration;
+        return HeroTime.hasElapsed(seconds, duration);
     }
 }

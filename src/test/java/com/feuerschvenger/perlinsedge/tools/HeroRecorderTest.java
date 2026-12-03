@@ -31,7 +31,7 @@ class HeroRecorderTest {
     /** A story writes one numbered frame for each frame of the animation it lasts, as large as the view. */
     @Test
     void aStoryWritesOneNumberedFrameForEachFrameItLasts(@TempDir Path folder) throws IOException {
-        final var count = new HeroRecorder().record(HeroStories.brief(), folder);
+        final var count = new HeroRecorder().capture(HeroStories.brief(), folder);
 
         assertEquals(BRIEF_FRAMES, count);
         assertEquals(List.of("frame-0001.png", "frame-0002.png", "frame-0003.png", "frame-0004.png",
@@ -44,8 +44,8 @@ class HeroRecorderTest {
     /** The same story gives the same frames, byte for byte. */
     @Test
     void theSameStoryGivesTheSameFramesByteForByte(@TempDir Path first, @TempDir Path second) throws IOException {
-        new HeroRecorder().record(HeroStories.brief(), first);
-        new HeroRecorder().record(HeroStories.brief(), second);
+        new HeroRecorder().capture(HeroStories.brief(), first);
+        new HeroRecorder().capture(HeroStories.brief(), second);
 
         for (var name : names(first)) {
             assertArrayEquals(Files.readAllBytes(first.resolve(name)), Files.readAllBytes(second.resolve(name)),
@@ -59,7 +59,7 @@ class HeroRecorderTest {
         final var recorder = new HeroRecorder(2);
         final var story = HeroStories.endless();
 
-        assertThrows(IllegalStateException.class, () -> recorder.record(story, folder));
+        assertThrows(IllegalStateException.class, () -> recorder.capture(story, folder));
         assertEquals(List.of("frame-0001.png", "frame-0002.png"), names(folder));
     }
 
@@ -71,7 +71,7 @@ class HeroRecorderTest {
         final var story = HeroStories.brief();
         final var frames = blocker.resolve("frames");
 
-        assertThrows(IOException.class, () -> recorder.record(story, frames));
+        assertThrows(IOException.class, () -> recorder.capture(story, frames));
     }
 
     /** The map type of the configuration is the one it was before the recording. */
@@ -79,7 +79,7 @@ class HeroRecorderTest {
     void recordingLeavesTheConfiguredMapTypeAsItWas(@TempDir Path folder) throws IOException {
         final var before = AppConfig.getInstance().world().getCurrentMapType();
 
-        new HeroRecorder().record(HeroStories.brief(), folder);
+        new HeroRecorder().capture(HeroStories.brief(), folder);
 
         assertEquals(before, AppConfig.getInstance().world().getCurrentMapType());
     }

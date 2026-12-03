@@ -15,7 +15,10 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 /**
  * Manages resource interactions including harvesting, depletion, and loot generation.
@@ -40,6 +43,8 @@ public class ResourceManager {
     // Dependencies
     private final GameStateManager gameState;
     private final Consumer<String> hintSink;
+    /** Gives the source of the quantities of a drop, asked for at every drop so a per-thread source stays valid. */
+    private final Supplier<RandomGenerator> lootRandom;
 
     /**
      * Creates a manager that shows no hints to the player.
@@ -57,8 +62,22 @@ public class ResourceManager {
      * @param hintSink  receives the short message to show the player
      */
     public ResourceManager(GameStateManager gameState, Consumer<String> hintSink) {
+        this(gameState, hintSink, ThreadLocalRandom::current);
+    }
+
+    /**
+     * Creates a manager that reports why a harvest did nothing and draws the quantities of a drop from a source of the
+     * caller, so a seeded source gives the same drops every time.
+     *
+     * @param gameState  shared game state
+     * @param hintSink   receives the short message to show the player
+     * @param lootRandom gives the source of the quantities of a drop
+     */
+    public ResourceManager(GameStateManager gameState, Consumer<String> hintSink,
+                           Supplier<RandomGenerator> lootRandom) {
         this.gameState = gameState;
         this.hintSink = hintSink;
+        this.lootRandom = lootRandom;
     }
 
     /**
@@ -175,7 +194,7 @@ public class ResourceManager {
      * 3. Removes resource from tile
      */
     private void processResourceDepletion(Resource resource, int tileX, int tileY) {
-        List<Item> drops = LootManager.getInstance().generateLootForResource(resource.getType());
+        List<Item> drops = LootManager.getInstance().generateLootForResource(resource.getType(), lootRandom.get());
         for (Item item : drops) {
             gameState.getDroppedItems().add(
                     new DroppedItem(

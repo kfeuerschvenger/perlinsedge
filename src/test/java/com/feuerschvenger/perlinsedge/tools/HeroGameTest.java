@@ -7,6 +7,8 @@ import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static com.feuerschvenger.perlinsedge.tools.HeroGames.ANCHOR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,9 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The game of the animated hero: ticked by a fixed step, with the managers of the game in the order it runs them. */
 class HeroGameTest {
-
-    /** The seconds of game time of the ticks of the tests. */
-    private static final double STEP = HeroSession.STEP_SECONDS;
 
     /** The number of ticks that make a second of game time. */
     private static final int TICKS_PER_SECOND = HeroSession.FRAMES_PER_SECOND * HeroSession.STEPS_PER_FRAME;
@@ -72,6 +71,25 @@ class HeroGameTest {
         assertTrue(game.isBusy());
         HeroGames.tick(game, TICKS_PER_SECOND * 3);
         assertFalse(game.isBusy());
+    }
+
+    /** Plays a script that chops a tree in a fresh game and lists what the tree dropped. */
+    private static List<String> dropsOfAChoppedTree() {
+        final var game = HeroGames.start(stage -> stage.clearGround(3).plant(ResourceType.TREE, 3, 0)
+                .give(ItemType.AXE, 1).hold(ItemType.AXE));
+        HeroGames.play(game, new HeroScript(List.of(new HeroChop(3, 0))));
+        return game.state().getDroppedItems().stream()
+                .map(drop -> drop.getItem().getType() + ":" + drop.getItem().getQuantity()).toList();
+    }
+
+    /** The drops of a tree come from a seeded source, so two games chopping the same tree get the same things. */
+    @Test
+    void theDropsOfAChoppedTreeAreTheSameInEveryGame() {
+        final var first = dropsOfAChoppedTree();
+        final var second = dropsOfAChoppedTree();
+
+        assertFalse(first.isEmpty());
+        assertEquals(first, second);
     }
 
     /** A click on bare ground is refused, since there is nothing to interact with. */

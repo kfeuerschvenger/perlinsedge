@@ -42,7 +42,7 @@ final class ShowcaseScreen {
     /** Divisor that turns a free span into the offset that centres a node. */
     private static final double CENTER_DIVISOR = 2;
 
-    /** The seconds of game time of one frame, a frame of a game at 60 per second. */
+    /** The seconds of one frame of a still, a frame of a game at 60 per second. */
     private static final double FRAME_SECONDS = 1.0 / 60.0;
 
     /** How far between two updates the frame is, 1 for the position of the last update. */
@@ -226,32 +226,34 @@ final class ShowcaseScreen {
      * @return the image of the screen, as large as the capture and opaque
      */
     WritableImage render() {
-        return draw(stage.focus().x(), stage.focus().y(), WARM_UP_FRAMES);
+        return draw(stage.focus().x(), stage.focus().y(), WARM_UP_FRAMES, FRAME_SECONDS);
     }
 
     /**
      * Draws the next frame of a running game and takes the image of it. The first frame is drawn the way
      * {@link #render()} draws one, so the caches of the renderer are warm, and every later one is drawn once.
      *
-     * @param focusX the column the camera is centred on, which may lie between two tiles
-     * @param focusY the row the camera is centred on, which may lie between two tiles
+     * @param focusX       the column the camera is centred on, which may lie between two tiles
+     * @param focusY       the row the camera is centred on, which may lie between two tiles
+     * @param frameSeconds the real seconds the frame lasts in the animation, which is what the renderer is told passed
+     *                     since the last frame
      * @return the image of the screen, as large as the capture and opaque
      */
-    WritableImage nextFrame(double focusX, double focusY) {
+    WritableImage nextFrame(double focusX, double focusY, double frameSeconds) {
         final var passes = drawn ? 1 : WARM_UP_FRAMES;
         drawn = true;
-        return draw(focusX, focusY, passes);
+        return draw(focusX, focusY, passes, frameSeconds);
     }
 
     /** Draws the screen with the camera on a point of the map, as many times as asked, and takes its image. */
-    private WritableImage draw(double focusX, double focusY, int passes) {
+    private WritableImage draw(double focusX, double focusY, int passes, double frameSeconds) {
         final var state = stage.state();
         final var player = state.getPlayer();
         camera.centerOnTile(focusX, focusY, canvas);
         stage.ghost().ifPresentOrElse(ghost -> renderer.setBuildingPreview(ghost.tileX(), ghost.tileY(),
                 ghost.type(), ghost.rotation(), ghost.colour()), renderer::clearBuildingPreview);
         for (var frame = 0; frame < passes; frame++) {
-            renderer.render(FRAME_ALPHA, FRAME_SECONDS);
+            renderer.render(FRAME_ALPHA, frameSeconds);
         }
         healthBar.updateHealth(player.getHealth(), player.getMaxHealth());
         hotbar.update(player);

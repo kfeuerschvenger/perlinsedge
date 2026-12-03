@@ -37,7 +37,7 @@ final class HeroNightfall implements HeroStep {
     /** {@inheritDoc} */
     @Override
     public boolean advance(HeroGame game, double seconds) {
-        if (seconds < duration) {
+        if (!HeroTime.hasElapsed(seconds, duration)) {
             return false;
         }
         game.setSkyRate(1.0);

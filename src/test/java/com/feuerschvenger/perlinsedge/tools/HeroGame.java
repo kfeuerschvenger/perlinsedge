@@ -12,15 +12,24 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.Random;
 
 /**
  * A game that runs tick by tick with a step of time the caller chooses, with the managers the game itself runs and in
  * the order it runs them, so what happens on a {@link ShowcaseStage} is what would happen to a player: a click on a
  * tree walks the player to it and chops it, a click on a creature chases it and strikes it, and the creatures move on
- * their own. Nothing here reads the clock of the machine, so the same ticks always give the same game. The only thing
- * the game does not have is the input: the clicks come from the steps of a {@link HeroScript}.
+ * their own. Nothing here reads the clock of the machine, and the quantities of the drops of the resources come from a
+ * seeded source, so the same ticks always give the same game as long as the world is built the same way, with the
+ * shifts of its damage numbers drawn from a seeded source as {@link WorldCapture} builds it. The only thing the game
+ * does not have is the input: the clicks come from the steps of a {@link HeroScript}.
  */
 final class HeroGame {
+
+    /** The seed of the source of the quantities of the drops, so the same ticks always drop the same things. */
+    private static final long LOOT_SEED = 29;
+
+    /** The source of the quantities of the drops of the resources, which is seeded. */
+    private final Random lootRandom = new Random(LOOT_SEED);
 
     /** The stage the game is played on. */
     private final ShowcaseStage stage;
@@ -59,7 +68,7 @@ final class HeroGame {
         this.combat = stage.combat();
         this.drops = new ItemDropManager(state, () -> { });
         this.stations = new StationManager(state, drops);
-        final var resources = new ResourceManager(state);
+        final var resources = new ResourceManager(state, (String _) -> { }, () -> lootRandom);
         this.interaction = new InteractionManager(state, stage.buildings(), resources, combat, stage.containers(),
                 InteractionManager.OpenViews.containerOnly(() -> { }), (String _) -> { });
     }
@@ -107,7 +116,7 @@ final class HeroGame {
      * @throws IllegalArgumentException when the rate is not above 0
      */
     void setSkyRate(double rate) {
-        if (!(rate > 0)) {
+        if (Double.isNaN(rate) || rate <= 0) {
             throw new IllegalArgumentException("The sky rate must be above 0: " + rate);
         }
         this.skyRate = rate;

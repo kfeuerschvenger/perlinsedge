@@ -4,9 +4,11 @@ import java.awt.image.BufferedImage;
 
 /**
  * A run of the animated hero: the game is stepped by a fixed amount of time, the script and the camera move with it,
- * and every frame is the screen of the game drawn offscreen. The same scene always gives the same
- * frames, because nothing in the run reads the clock of the machine. Every method must run on the JavaFX application
- * thread, with the map type of the scene configured.
+ * and every frame is the screen of the game drawn offscreen. Nothing in the run reads the clock of the machine, the
+ * drops of the resources and the shifts of the damage numbers come from seeded sources, and the effects of the screen
+ * move with the game clock, which the steps advance, so the same scene gives the same frames in every run. The
+ * renderer is told each frame lasted {@value #FRAME_SECONDS} seconds, the real time between two frames of the
+ * animation. Every method must run on the JavaFX application thread, with the map type of the scene configured.
  */
 final class HeroSession {
 
@@ -20,6 +22,9 @@ final class HeroSession {
 
     /** The seconds of game time of one step, the same for every step. */
     static final double STEP_SECONDS = 1.0 / (FRAMES_PER_SECOND * STEPS_PER_FRAME);
+
+    /** The seconds one frame of the animation lasts, which is what the renderer is told passed between two frames. */
+    static final double FRAME_SECONDS = 1.0 / FRAMES_PER_SECOND;
 
     /** The scene that is played. */
     private final HeroStory scene;
@@ -80,7 +85,7 @@ final class HeroSession {
             camera.follow(game, STEP_SECONDS);
         }
         screen.syncBuildingPalette();
-        final var frame = CaptureImages.toBuffered(screen.nextFrame(camera.x(), camera.y()));
+        final var frame = CaptureImages.toBuffered(screen.nextFrame(camera.x(), camera.y(), FRAME_SECONDS));
         final var view = scene.world();
         if (frame.getWidth() != view.width() || frame.getHeight() != view.height()) {
             throw new IllegalStateException("The frame is " + frame.getWidth() + "x" + frame.getHeight()

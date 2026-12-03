@@ -150,6 +150,36 @@ class HeroScriptTest {
         assertTrue(script.isOver());
     }
 
+    /**
+     * A pause of a whole number of ticks lasts exactly that many ticks plus the one that sees it is over, whatever
+     * decimals the duration is written in: no tick is lost or gained by the error of adding the tick length up.
+     */
+    @Test
+    void aPauseOfWholeTicksNeitherEndsEarlyNorLate() {
+        final var ticksPerDecisecond = 5;
+        for (var tenths = 1; tenths <= 150; tenths++) {
+            final var script = new HeroScript(List.of(new HeroPause(tenths / 10.0)));
+            final var wholeTicks = tenths * ticksPerDecisecond;
+
+            for (var tick = 0; tick < wholeTicks; tick++) {
+                script.tick(null, HeroSession.STEP_SECONDS);
+                assertFalse(script.isOver(), tenths + " tenths over after " + (tick + 1) + " ticks");
+            }
+            script.tick(null, HeroSession.STEP_SECONDS);
+
+            assertTrue(script.isOver(), tenths + " tenths not over after " + (wholeTicks + 1) + " ticks");
+            assertEquals(tenths / 10.0, script.playedSeconds(), HeroTime.TOLERANCE);
+        }
+    }
+
+    /** A time is reached once the seconds are the duration, or a hair under it, and not before. */
+    @Test
+    void aTimeIsReachedOnceTheSecondsAreTheDuration() {
+        assertTrue(HeroTime.hasElapsed(0.5, 0.5));
+        assertTrue(HeroTime.hasElapsed(0.5 - HeroTime.TOLERANCE / 2, 0.5));
+        assertFalse(HeroTime.hasElapsed(0.5 - HeroSession.STEP_SECONDS, 0.5));
+    }
+
     /** A pause lasts as long as it is asked to. */
     @Test
     void aPauseEndsOnceItsTimeHasPassed() {

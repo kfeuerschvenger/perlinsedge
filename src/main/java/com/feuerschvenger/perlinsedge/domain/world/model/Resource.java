@@ -26,7 +26,6 @@ public class Resource {
     // State Management
     private int currentHealth;
     private boolean isDepleted;
-    private long lastHitTime;
 
     public Resource(ResourceType type, long visualSeed) {
         this.id = ID_COUNTER.incrementAndGet();
@@ -34,7 +33,6 @@ public class Resource {
         this.visualSeed = visualSeed;
         this.currentHealth = GAME_MECHANICS.getResourceBaseHealth(type);
         this.isDepleted = false;
-        this.lastHitTime = 0;
     }
 
     // ==================================================================
@@ -51,10 +49,6 @@ public class Resource {
 
     public boolean isDepleted() {
         return isDepleted;
-    }
-
-    public long getLastHitTime() {
-        return lastHitTime;
     }
 
     /** @return the health the resource has left, 0 once it is depleted */
@@ -114,7 +108,6 @@ public class Resource {
         }
 
         currentHealth = Math.max(0, currentHealth - damage);
-        lastHitTime = System.currentTimeMillis();
 
         if (currentHealth <= 0) {
             isDepleted = true;
