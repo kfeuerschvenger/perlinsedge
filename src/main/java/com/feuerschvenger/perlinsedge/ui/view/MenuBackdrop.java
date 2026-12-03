@@ -4,6 +4,8 @@ import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.SequentialTransition;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
@@ -74,7 +76,8 @@ public final class MenuBackdrop extends StackPane {
         getChildren().add(dim);
         showFrom(0);
         rotation = this.images.size() > 1 ? createRotation(hold, fade) : null;
-        sceneProperty().addListener((_, _, scene) -> setRunning(scene != null));
+        sceneProperty().addListener((ObservableValue<? extends Scene> _, Scene _, Scene scene) ->
+                setRunning(scene != null));
     }
 
     /**
@@ -109,6 +112,11 @@ public final class MenuBackdrop extends StackPane {
         return front.getImage();
     }
 
+    /** @return the rotation, or null when there are fewer than two captures to rotate */
+    Animation rotation() {
+        return rotation;
+    }
+
     /** @return the capture on the front, or null when there are none */
     Image shownImage() {
         return front.getImage();
@@ -123,6 +131,7 @@ public final class MenuBackdrop extends StackPane {
         }
         front.setImage(images.get(position));
         back.setImage(images.get((position + 1) % images.size()));
+        requestLayout();
     }
 
     /** Builds the loop of a pause and a fade that uncovers the next capture. */

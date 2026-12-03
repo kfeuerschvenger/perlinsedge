@@ -71,8 +71,8 @@ record ViewWindow(int halfAcross, int halfDown) {
         for (var across = -halfAcross; across <= halfAcross; across++) {
             for (var down = -halfDown; down <= halfDown; down++) {
                 if (isTileOffset(across, down)) {
-                    final var x = centerX + (down + across) / 2;
-                    final var y = centerY + (down - across) / 2;
+                    final var x = Math.addExact(centerX, Math.addExact(down, across) / 2);
+                    final var y = Math.addExact(centerY, Math.subtractExact(down, across) / 2);
                     if (map.isValidCoordinate(x, y)) {
                         tiles.add(map.getTile(x, y));
                     }

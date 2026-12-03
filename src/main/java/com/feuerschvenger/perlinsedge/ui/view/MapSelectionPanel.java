@@ -8,6 +8,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.image.Image;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -131,7 +132,7 @@ public final class MapSelectionPanel extends VBox {
     private static Button createMapButton(MapType mapType, MenuCaptures captures) {
         var button = new Button(UiTheme.caps(mapType.getDisplayName()));
         button.getStyleClass().add(UiTheme.CARD);
-        captures.thumbnail(mapType).ifPresent(image -> {
+        captures.thumbnail(mapType).ifPresent((Image image) -> {
             button.setGraphic(new CaptureThumbnail(image, button));
             button.setContentDisplay(ContentDisplay.TOP);
             button.setGraphicTextGap(CARD_GRAPHIC_GAP);

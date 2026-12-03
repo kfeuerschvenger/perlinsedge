@@ -70,8 +70,8 @@ class MenuNavigatorTest {
     @Test
     void theBackdropIsBehindTheMainMenuWhenThereAreCaptures() {
         onFx(() -> {
-            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(path ->
-                    MenuNavigatorTest.class.getResourceAsStream(path)));
+            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(
+                    MenuNavigatorTest.class::getResourceAsStream));
             menus.showMainMenu();
             return null;
         });
@@ -84,8 +84,8 @@ class MenuNavigatorTest {
     @Test
     void theBackdropStaysOnAcrossVisitsToTheMainMenuWithoutBeingDuplicated() {
         onFx(() -> {
-            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(path ->
-                    MenuNavigatorTest.class.getResourceAsStream(path)));
+            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(
+                    MenuNavigatorTest.class::getResourceAsStream));
             menus.showMainMenu();
             menus.showMapSelectionMenu();
             menus.showMainMenu();

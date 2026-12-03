@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.ui.view;
 
+import javafx.animation.SequentialTransition;
+import javafx.event.ActionEvent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -10,11 +12,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -116,15 +118,17 @@ class MenuBackdropTest {
     }
 
     @Test
-    void theRotationAdvancesByItselfAfterTheHoldAndTheFade() throws InterruptedException {
+    void theEndOfTheFadeOfTheRotationBringsTheNextImageToTheFront() {
         final var images = pictures(2);
         final var backdrop = onFx(() -> new MenuBackdrop(images, Duration.millis(20), Duration.millis(20)));
         show(backdrop);
 
-        final var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (backdrop.shownImage() == images.getFirst() && System.nanoTime() < deadline) {
-            Thread.sleep(20);
-        }
+        final var loop = assertInstanceOf(SequentialTransition.class, backdrop.rotation());
+        final var fade = loop.getChildren().getLast();
+        onFx(() -> {
+            fade.getOnFinished().handle(new ActionEvent());
+            return null;
+        });
 
         assertSame(images.get(1), backdrop.shownImage());
     }

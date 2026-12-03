@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -38,13 +40,25 @@ class ShippedCapturesTest {
         assertTrue(count <= MenuCaptures.MAX_BACKGROUNDS);
     }
 
+    /** The ARGB value of every pixel of an image, so two pictures are equal only when they look the same. */
+    private static List<Integer> pixelsOf(Image image) {
+        final var reader = image.getPixelReader();
+        final var pixels = new ArrayList<Integer>();
+        for (var y = 0; y < (int) image.getHeight(); y++) {
+            for (var x = 0; x < (int) image.getWidth(); x++) {
+                pixels.add(reader.getArgb(x, y));
+            }
+        }
+        return pixels;
+    }
+
     @Test
     void theThumbnailsAreDistinctPictures() {
         final var captures = load();
-        final var pictures = new HashSet<Image>();
+        final var pictures = new HashSet<List<Integer>>();
 
         for (var type : MapType.values()) {
-            pictures.add(captures.thumbnail(type).orElseThrow());
+            pictures.add(pixelsOf(captures.thumbnail(type).orElseThrow()));
         }
 
         assertEquals(MapType.values().length, pictures.size());

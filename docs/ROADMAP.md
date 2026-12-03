@@ -28,7 +28,7 @@ A shovel to dig the ground and to prepare soil, with planting and harvesting cro
 
 ## Saving and loading
 
-High priority. The world is lost when the game closes, so a game needs to be saved and loaded back. A save holds the map and its seed, the creatures, the buildings and the stations with the state of their processing, the inventory and the hotbar, the player, and the day. The Load Game button of the main menu and the one of the pause menu are already there but disabled. It needs a file format that can grow without breaking old saves, a way to rebuild every part of the world from it, and a place on disk for the save files.
+High priority. The world is lost when the game closes, so a game needs to be saved and loaded back. A save holds the map and its seed, the creatures, the buildings and the stations with the state of their processing, the inventory and the hotbar, the player, and the day. The Load Game button of the main menu and the one of the pause menu are already there but disabled, and their handlers only log that the feature is not implemented. It needs a file format that can grow without breaking old saves, a way to rebuild every part of the world from it, and a place on disk for the save files.
 
 ## Bed and sleeping
 

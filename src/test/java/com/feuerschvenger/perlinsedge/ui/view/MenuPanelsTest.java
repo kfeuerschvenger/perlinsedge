@@ -191,8 +191,8 @@ class MenuPanelsTest {
 
     @Test
     void everyCardShowsItsThumbnailAboveItsNameWhenTheCapturesAreThere() {
-        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(path ->
-                MenuPanelsTest.class.getResourceAsStream(path))));
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(
+                MenuPanelsTest.class::getResourceAsStream)));
 
         for (MapType type : MapType.values()) {
             final Button card = button(panel, UiTheme.caps(type.getDisplayName()));
@@ -225,8 +225,8 @@ class MenuPanelsTest {
 
     @Test
     void theThumbnailFollowsTheSizeOfItsCardAndKeepsItsRatio() {
-        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(path ->
-                MenuPanelsTest.class.getResourceAsStream(path))));
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(
+                MenuPanelsTest.class::getResourceAsStream)));
         run(() -> {
             new Scene(panel);
             panel.resize(900, 700);

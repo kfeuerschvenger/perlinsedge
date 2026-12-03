@@ -3,6 +3,7 @@ package com.feuerschvenger.perlinsedge.ui.view;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.Bounds;
 import javafx.scene.control.Button;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -24,6 +25,8 @@ final class CaptureThumbnail extends ImageView {
     private static final double MIN_FIT = 1;
     /** The diameter of a corner, which is twice its radius. */
     private static final double CORNER_DIAMETER = 2 * CORNER_RADIUS;
+    /** The number of sides of the card the inset is kept on. */
+    private static final int SIDES = 2;
 
     /** The rounded outline the thumbnail is cut to. */
     private final Rectangle outline = new Rectangle();
@@ -41,12 +44,17 @@ final class CaptureThumbnail extends ImageView {
         outline.setArcWidth(CORNER_DIAMETER);
         outline.setArcHeight(CORNER_DIAMETER);
         setClip(outline);
-        fitWidthProperty().bind(room(card.widthProperty(), SIDE_INSET * 2));
+        fitWidthProperty().bind(room(card.widthProperty(), SIDE_INSET * SIDES));
         fitHeightProperty().bind(room(card.heightProperty(), TEXT_ALLOWANCE));
-        layoutBoundsProperty().addListener((_, _, bounds) -> {
-            outline.setWidth(bounds.getWidth());
-            outline.setHeight(bounds.getHeight());
-        });
+        fitOutline(getLayoutBounds());
+        layoutBoundsProperty().addListener((ObservableValue<? extends Bounds> _, Bounds _, Bounds bounds) ->
+                fitOutline(bounds));
+    }
+
+    /** Sizes the rounded outline to the bounds of the thumbnail. */
+    private void fitOutline(Bounds bounds) {
+        outline.setWidth(bounds.getWidth());
+        outline.setHeight(bounds.getHeight());
     }
 
     /** The span of the card that is left for the thumbnail once the margin is taken off. */

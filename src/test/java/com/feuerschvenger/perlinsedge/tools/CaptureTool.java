@@ -12,19 +12,22 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Takes captures of the game as it looks in play: a world is built for a map type and a seed, the camera is placed on
- * the spawn and the real renderer draws it offscreen, with no interface over it. It is not a test and never runs in the
- * build. Run its {@code main} from the repository root, which is where the output folders are resolved, with
- * {@code ./mvnw -B -q test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java
+ * the best-scoring centre {@link CameraFraming} finds and the real renderer draws it offscreen, with no interface over
+ * it. It is not a test and never runs in the build. Run its {@code main} from the repository root, which is where the
+ * output folders are resolved, with {@code ./mvnw -B -q test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java
  * -Dexec.classpathScope=test -Dexec.mainClass=com.feuerschvenger.perlinsedge.tools.CaptureTool
  * -Dexec.args="--types=DESERT --seeds=7"}, or from the IDE.
  *
- * <p>With no arguments it writes the images of the menus, a thumbnail for each map type and the backgrounds of the main
- * menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
+ * <p>With {@code --menu} it writes the images of the menus, a thumbnail for each map type and the backgrounds of the
+ * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
- * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. Arguments, all optional:
+ * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. With neither it prints the usage and
+ * writes nothing, so the shipped images are only replaced on request. An unknown flag, or {@code --menu} together
+ * with {@code --types} or {@code --seeds}, is an error. Arguments, all optional:
  * {@code --types=DESERT,ISLANDS} (default every type), {@code --seeds=1,2,3} (default 1),
  * {@code --width=1024}, {@code --height=768}, {@code --zoom=1.0}, {@code --hour=10.0} (the time of day on the 24 hour
  * clock), {@code --downscale=1} (how many rendered pixels make one written pixel) and
@@ -46,6 +49,28 @@ public final class CaptureTool {
     /** The separator of the values of a list flag. */
     private static final String SEPARATOR = ",";
 
+    /** The flag that asks for the images of the menus. */
+    private static final String MENU_FLAG = "--menu";
+
+    /** The flags that carry a value, written {@code --name=value}. */
+    private static final Set<String> VALUE_FLAGS = Set.of("types", "seeds", "width", "height", "zoom", "hour",
+            "downscale", "out");
+
+    /** What the tool prints when it is asked for nothing. */
+    private static final String USAGE = "Nothing to capture. Use --menu to regenerate the images of the menus, or "
+            + "--types=A,B and/or --seeds=1,2 for single captures. Optional: --width, --height, --zoom, --hour, "
+            + "--downscale, --out.";
+
+    /** What a command line asks the tool to write. */
+    enum Selection {
+        /** Nothing: the tool prints the usage. */
+        NONE,
+        /** The images of the menus. */
+        MENU,
+        /** One image for each type and seed. */
+        CUSTOM
+    }
+
     /** Not instantiable: the class only holds {@code main}. */
     private CaptureTool() {
     }
@@ -57,9 +82,14 @@ public final class CaptureTool {
      * @throws IOException when an image cannot be written
      */
     public static void main(String[] args) throws IOException {
+        final var selection = select(args);
+        if (selection == Selection.NONE) {
+            LOG.info(USAGE);
+            return;
+        }
         final var flags = new Flags(args);
         try {
-            if (flags.value("types").isPresent() || flags.value("seeds").isPresent()) {
+            if (selection == Selection.CUSTOM) {
                 final var folder = flags.value("out").map(Path::of).orElse(REVIEW);
                 for (var type : flags.types()) {
                     for (var seed : flags.seeds()) {
@@ -75,6 +105,31 @@ public final class CaptureTool {
         } finally {
             Platform.exit();
         }
+    }
+
+    /**
+     * Checks a command line and tells what it asks for.
+     *
+     * @param args the flags of the command line
+     * @return what the command line asks the tool to write
+     * @throws IllegalArgumentException when a flag is unknown, or {@code --menu} is mixed with a type or seed selection
+     */
+    static Selection select(String[] args) {
+        for (var arg : args) {
+            if (!MENU_FLAG.equals(arg) && VALUE_FLAGS.stream().noneMatch(name -> arg.startsWith("--" + name + "="))) {
+                throw new IllegalArgumentException("Unknown flag: " + arg + ". " + USAGE);
+            }
+        }
+        final var flags = new Flags(args);
+        final var menu = Arrays.asList(args).contains(MENU_FLAG);
+        final var custom = flags.value("types").isPresent() || flags.value("seeds").isPresent();
+        if (menu && custom) {
+            throw new IllegalArgumentException("--menu cannot be combined with --types or --seeds");
+        }
+        if (menu) {
+            return Selection.MENU;
+        }
+        return custom ? Selection.CUSTOM : Selection.NONE;
     }
 
     /**

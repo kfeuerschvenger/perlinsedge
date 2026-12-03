@@ -6,8 +6,8 @@ import com.feuerschvenger.perlinsedge.domain.world.time.DayCycleSettings;
 import java.util.Objects;
 
 /**
- * What one capture shows and how large it is: the world of a map type and a seed, seen from the spawn at a zoom and a
- * time of day.
+ * What one capture shows and how large it is: the world of a map type and a seed, seen from the centre {@link CameraFraming}
+ * picks, at a zoom and a time of day.
  *
  * @param type       the map type of the world
  * @param seed       the seed of the world
