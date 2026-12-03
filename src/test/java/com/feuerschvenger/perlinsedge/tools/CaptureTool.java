@@ -31,8 +31,8 @@ import java.util.stream.Stream;
  *
  * <p>With {@code --showcase} it plays the scripted scenes of {@link ShowcaseScenes}, each one a world set up in code
  * and drawn with the real renderer and the real panels of the game, and writes them into {@code docs/images/showcase}.
- * Every image of a set is drawn before the first is written, and the set is written to temporary files that are moved
- * into place together, so a failure never leaves a mix of old and new images.
+ * Every image of a set is rendered and written to temporary files before any target is replaced, so a render or write
+ * failure leaves the old set intact; each replacement is then an atomic move of one file.
  * With {@code --menu} it writes the images of the menus, a thumbnail for each map type and the backgrounds of the
  * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
@@ -46,6 +46,7 @@ import java.util.stream.Stream;
  */
 public final class CaptureTool {
 
+    /** The log the tool reports what it wrote to. */
     private static final Logger LOG = LoggerFactory.getLogger(CaptureTool.class);
 
     /** The folder the images of the menus are written to, where the game loads them from. */
@@ -298,8 +299,8 @@ public final class CaptureTool {
 
     /**
      * Writes every image as a PNG: all of them go to temporary files in the folders they are bound for first, and only
-     * when every one is written are they moved into place, so an I/O failure while writing never replaces any image
-     * and a set never ends up half old and half new. The move is atomic where the file system allows it.
+     * when every one is written are they moved into place, so a failure while writing leaves every existing image
+     * intact. Each replacement is an atomic move of one file where the file system allows it.
      *
      * @param outputs the images and their files
      * @throws IOException when an image cannot be written or moved
@@ -332,7 +333,7 @@ public final class CaptureTool {
     private static void move(Path from, Path to) throws IOException {
         try {
             Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException e) {
+        } catch (AtomicMoveNotSupportedException _) {
             Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         }
     }
@@ -350,7 +351,7 @@ public final class CaptureTool {
 
         /** Gives the value of a flag. */
         Optional<String> value(String name) {
-            final var prefix = "--" + name + "=";
+            final var prefix = DASHES + name + "=";
             return args.stream().filter(arg -> arg.startsWith(prefix)).map(arg -> arg.substring(prefix.length()))
                     .findFirst();
         }

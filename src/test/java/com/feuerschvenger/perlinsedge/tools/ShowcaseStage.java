@@ -364,8 +364,8 @@ final class ShowcaseStage {
     }
 
     /**
-     * Runs an action with the pack of the player replaced by a stock, and puts the pack and the hand back as they were
-     * afterwards, also when the action fails.
+     * Runs an action with the pack of the player replaced by a stock, and puts the items and the hand back afterwards,
+     * also when the action fails. The items keep their order but the slots may be compacted.
      */
     private boolean withPack(List<Item> stock, BooleanSupplier action) {
         final var player = state.getPlayer();
