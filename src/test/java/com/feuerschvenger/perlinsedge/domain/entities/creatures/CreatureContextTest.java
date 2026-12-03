@@ -1,5 +1,7 @@
 package com.feuerschvenger.perlinsedge.domain.entities.creatures;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Skeleton;
 import com.feuerschvenger.perlinsedge.domain.pathfinding.CreatureOccupancy;
@@ -8,6 +10,9 @@ import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileType;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -65,5 +70,19 @@ class CreatureContextTest {
 
         assertTrue(skeleton.getAttackStrategy().canAttack(skeleton, contextWithPlayerAt(ADJACENT_TILE)));
         assertFalse(skeleton.getAttackStrategy().canAttack(skeleton, contextWithPlayerAt(FAR_TILE)));
+    }
+
+    @Test
+    void aContextBuiltWithoutASinkTakesNoShotAndOneWithASinkGivesItsShotsToIt() {
+        final Skeleton skeleton = new Skeleton(SKELETON_TILE, SKELETON_TILE);
+        final var shot = Projectile.aimedAt(skeleton, FAR_TILE, SKELETON_TILE, ProjectileProfile.monsterArrow(1.0, 1.0));
+        final var taken = new ArrayList<Projectile>();
+        final var plain = contextWithPlayerAt(ADJACENT_TILE);
+
+        final var withSink = new CreatureContext(plain.map(), plain.player(), plain.occupancy(), taken::add);
+
+        assertFalse(plain.projectiles().launch(shot));
+        assertTrue(withSink.projectiles().launch(shot));
+        assertEquals(List.of(shot), taken);
     }
 }

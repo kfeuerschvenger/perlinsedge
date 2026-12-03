@@ -75,7 +75,7 @@ class CombatDamagePathTest {
     @Test
     void aMeleeSwingRunsThroughTheSamePathAsADirectBlow() {
         final var swung = addRabbit();
-        combat.strikeEnemy(swung);
+        combat.strikeCreature(swung);
         final double afterSwing = swung.getHealth();
         final var struck = new Rabbit(TILE, TILE);
 

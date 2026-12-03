@@ -16,8 +16,10 @@ import java.util.function.Consumer;
 
 /**
  * Carries out the interaction the player asks for with a click on a resource, on a building such as a chest or a gate,
- * or on an enemy, which is attacked with the item in hand. An enemy is followed while it moves: the walk is planned
- * again whenever it has changed tile, and the swing lands the first time it is within reach.
+ * or on a creature, which is attacked with the item in hand: a swing in melee, or an arrow when the item is a bow and
+ * the player has arrows, see {@link AttackMode}. A creature is followed while it moves: the walk is planned again
+ * whenever it has changed tile, and the attack lands the first time the player is in place for it, which for a swing is
+ * within reach and for a shot is within range and in sight. A click on the ground never shoots, it only walks.
  * Within reach the interaction happens at once. Out of reach the player first walks toward the nearest walkable tile
  * next to the target and the interaction happens once, on arrival, which is the first moment the player is within
  * reach: the walk ends there instead of going on to the stand tile. A target hit too recently to be hit again keeps
@@ -161,10 +163,10 @@ public class InteractionManager {
         if (player == null || map == null || player.isDead()) {
             return Outcome.REFUSED;
         }
-        // An enemy on the tile is the target, ahead of whatever else the tile holds
-        final var enemy = enemyAt(tileX, tileY);
-        if (enemy != null) {
-            return attack(player, map, enemy);
+        // A creature on the tile is the target, ahead of whatever else the tile holds
+        final var creature = creatureAt(tileX, tileY);
+        if (creature != null) {
+            return attack(player, map, creature);
         }
         final var tile = map.getTile(tileX, tileY);
         final var kind = kindOf(tile);
@@ -295,28 +297,35 @@ public class InteractionManager {
     }
 
     /**
-     * Starts an attack on an enemy: the swing happens at once when the enemy is within reach, otherwise the player
-     * walks toward it. A swing that must wait for the cooldown stays pending and lands when the cooldown ends.
+     * Starts an attack on a creature with the item in hand: the swing or the shot happens at once when the player is
+     * in place for it, otherwise the player walks toward the creature. An attack that must wait for the cooldown stays
+     * pending and lands when the cooldown ends. A weapon that shoots and has no ammunition earns a hint and nothing
+     * else.
      */
     private Outcome attack(Player player, TileMap map, Creature enemy) {
+        final var mode = AttackMode.of(combatManager, player.getActiveItemType());
+        if (!mode.isEquipped(player)) {
+            hintSink.accept(mode.hintWhenMissing());
+            return Outcome.REFUSED;
+        }
         final int enemyX = enemy.getCurrentTileX();
         final int enemyY = enemy.getCurrentTileY();
-        // Reach is measured from the tile the player is approaching, the same one the walk is planned from, so the
-        // swing never lands while the player is visibly walking away from the enemy
+        // The place is measured from the tile the player is approaching, the same one the walk is planned from, so the
+        // attack never lands while the player is visibly walking away from the creature
         final PathNode origin = player.getWalkOrigin();
-        if (InteractionPlanner.inReach(origin.x, origin.y, enemyX, enemyY)) {
-            // A walk left over from an earlier order would carry the player away from the enemy
+        if (mode.isInPosition(origin, enemy)) {
+            // A walk left over from an earlier order would carry the player away from the creature
             player.stop();
             if (!standsOn(player, origin)) {
-                // The step in progress ends next to the enemy: the swing happens on arrival
+                // The step in progress ends in place: the attack happens on arrival
                 pending = new Pending(enemyX, enemyY, Kind.ENEMY, enemy);
                 return Outcome.ACCEPTED;
             }
-            return switch (combatManager.strikeEnemy(enemy)) {
+            return switch (mode.attack(enemy)) {
                 case HIT -> Outcome.ACCEPTED;
                 case COOLDOWN -> {
                     pending = new Pending(enemyX, enemyY, Kind.ENEMY, enemy);
-                    log.debug("Waiting to swing at the enemy on ({}, {})", enemyX, enemyY);
+                    log.debug("Waiting to attack the creature on ({}, {})", enemyX, enemyY);
                     yield Outcome.IGNORED;
                 }
                 case REFUSED -> Outcome.REFUSED;
@@ -325,7 +334,7 @@ public class InteractionManager {
         if (!chase(player, map, enemy)) {
             return Outcome.REFUSED;
         }
-        log.debug("Walking to the enemy on ({}, {})", enemyX, enemyY);
+        log.debug("Walking to the creature on ({}, {})", enemyX, enemyY);
         return Outcome.ACCEPTED;
     }
 
@@ -364,9 +373,9 @@ public class InteractionManager {
     }
 
     /**
-     * Advances a pending attack: swings once the enemy is within reach, and while it is not, follows it, planning the
-     * walk again whenever the enemy has moved to another tile or the walk has ended. The attack ends when the enemy
-     * is gone or cannot be reached.
+     * Advances a pending attack: attacks once the player is in place for it, and while it is not, follows the
+     * creature, planning the walk again whenever it has moved to another tile or the walk has ended. The attack ends
+     * when the creature is gone or cannot be reached, or when the weapon runs out of ammunition on the way.
      */
     private void updateAttack(Player player, TileMap map) {
         final var enemy = pending.enemy();
@@ -374,11 +383,18 @@ public class InteractionManager {
             cancel();
             return;
         }
+        // The item in hand can change on the way, so the way to attack is asked again on every tick
+        final var mode = AttackMode.of(combatManager, player.getActiveItemType());
+        if (!mode.isEquipped(player)) {
+            hintSink.accept(mode.hintWhenMissing());
+            cancel();
+            return;
+        }
         final int enemyX = enemy.getCurrentTileX();
         final int enemyY = enemy.getCurrentTileY();
         final PathNode origin = player.getWalkOrigin();
-        if (InteractionPlanner.inReach(origin.x, origin.y, enemyX, enemyY)) {
-            swingWhenArrived(player, origin, enemy);
+        if (mode.isInPosition(origin, enemy)) {
+            attackWhenArrived(player, origin, enemy, mode);
             return;
         }
         final boolean needsNewWalk = enemyX != pending.tileX() || enemyY != pending.tileY() || !player.isMoving();
@@ -388,17 +404,17 @@ public class InteractionManager {
         }
     }
 
-    /** Swings at an enemy in reach once the player stands still on a tile, and waits for the arrival before that. */
-    private void swingWhenArrived(Player player, PathNode origin, Creature enemy) {
+    /** Attacks a creature once the player stands still on a tile it can be attacked from, waiting for the arrival. */
+    private void attackWhenArrived(Player player, PathNode origin, Creature enemy, AttackMode mode) {
         final int enemyX = enemy.getCurrentTileX();
         final int enemyY = enemy.getCurrentTileY();
         player.stop();
         if (!standsOn(player, origin)) {
-            // The step in progress ends next to the enemy: wait for the arrival before swinging
+            // The step in progress ends in place: wait for the arrival before attacking
             pending = new Pending(enemyX, enemyY, Kind.ENEMY, enemy);
             return;
         }
-        switch (combatManager.strikeEnemy(enemy)) {
+        switch (mode.attack(enemy)) {
             case HIT -> pending = null;
             case COOLDOWN -> pending = new Pending(enemyX, enemyY, Kind.ENEMY, enemy);
             case REFUSED -> {
@@ -409,11 +425,12 @@ public class InteractionManager {
     }
 
     /**
-     * Finds the living enemy that a click on a tile points at: the one standing on it or drawn over it. Every enemy
-     * holds a tile of its own, so a tile has one such enemy at rest; while enemies hop, a sprite drawn over the tile
-     * may belong to a neighbour, and the enemy whose sprite is nearest to the centre of the tile is the one picked.
+     * Finds the living creature that a click on a tile points at: the one standing on it or drawn over it. Every
+     * creature holds a tile of its own, so a tile has one such creature at rest; while creatures hop, a sprite drawn
+     * over the tile may belong to a neighbour, and the creature whose sprite is nearest to the centre of the tile is
+     * the one picked.
      */
-    private Creature enemyAt(int tileX, int tileY) {
+    private Creature creatureAt(int tileX, int tileY) {
         Creature best = null;
         double bestDistance = Double.MAX_VALUE;
         for (Creature enemy : gameState.getCreatures()) {

@@ -36,7 +36,7 @@ class CombatManagerTest {
     void firstAttackDamagesAnEnemyInRange() {
         double before = slime.getHealth();
 
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(before - player.getAttackDamage(), slime.getHealth(), 1e-9);
     }
@@ -45,7 +45,7 @@ class CombatManagerTest {
     void aBareHandDealsTheBaseDamage() {
         double before = slime.getHealth();
 
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(before - ToolStats.HAND_COMBAT_DAMAGE, slime.getHealth(), 1e-9);
     }
@@ -55,7 +55,7 @@ class CombatManagerTest {
         player.setItemAt(0, new Item(ItemType.SWORD, 1));
         double before = slime.getHealth();
 
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(before - 2 * ToolStats.HAND_COMBAT_DAMAGE, slime.getHealth(), 1e-9);
     }
@@ -64,7 +64,7 @@ class CombatManagerTest {
     void theAxeInHandHitsABitHarderThanAHandAndThePickaxeLikeAHand() {
         player.setItemAt(0, new Item(ItemType.AXE, 1));
         double before = slime.getHealth();
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
         double axeDamage = before - slime.getHealth();
 
         assertTrue(axeDamage > ToolStats.HAND_COMBAT_DAMAGE && axeDamage < 2 * ToolStats.HAND_COMBAT_DAMAGE);
@@ -74,7 +74,7 @@ class CombatManagerTest {
         }
         player.setItemAt(0, new Item(ItemType.PICKAXE, 1));
         double afterAxe = slime.getHealth();
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
         assertEquals(ToolStats.HAND_COMBAT_DAMAGE, afterAxe - slime.getHealth(), 1e-9);
     }
 
@@ -83,31 +83,31 @@ class CombatManagerTest {
         player.setItemAt(12, new Item(ItemType.SWORD, 1));
         double before = slime.getHealth();
 
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(before - ToolStats.HAND_COMBAT_DAMAGE, slime.getHealth(), 1e-9);
     }
 
     @Test
     void attackingAgainDuringTheCooldownDealsNoDamage() {
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
         double afterFirst = slime.getHealth();
 
-        combat.strikeEnemy(slime);
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(afterFirst, slime.getHealth(), 1e-9);
     }
 
     @Test
     void attackWorksAgainOnceTheCooldownHasPassed() {
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
         double afterFirst = slime.getHealth();
 
         for (int i = 0; i < 60; i++) {
             player.update(1.0 / 60.0);
         }
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertTrue(slime.getHealth() < afterFirst);
     }
@@ -141,7 +141,7 @@ class CombatManagerTest {
         state.setGamePaused(true);
         double before = slime.getHealth();
 
-        combat.strikeEnemy(slime);
+        combat.strikeCreature(slime);
 
         assertEquals(before, slime.getHealth(), 1e-9);
         assertFalse(player.isAttacking());

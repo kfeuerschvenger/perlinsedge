@@ -35,7 +35,7 @@ class AnimalKillTest {
     private void kill(Animal animal) {
         state.getCreatures().add(animal);
         for (var blow = 0; blow < 100 && !animal.isDead(); blow++) {
-            combat.strikeEnemy(animal);
+            combat.strikeCreature(animal);
             for (var tick = 0; tick < 60; tick++) {
                 state.getPlayer().update(1.0 / 60.0);
             }
@@ -70,7 +70,7 @@ class AnimalKillTest {
         final var rabbit = new Rabbit(5, 5);
         state.getCreatures().add(rabbit);
 
-        combat.strikeEnemy(rabbit);
+        combat.strikeCreature(rabbit);
 
         assertEquals(DamageNumbers.Kind.CREATURE, state.getDamageNumbers().get(0).getKind());
     }

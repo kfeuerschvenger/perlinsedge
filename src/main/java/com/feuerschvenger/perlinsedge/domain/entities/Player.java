@@ -121,11 +121,23 @@ public class Player extends Entity implements Container {
      * @return true if the attack started, false while the cooldown runs or the player is dead
      */
     public boolean startAttack(int direction) {
+        return startAttack(direction, DEFAULT_ATTACK_COOLDOWN);
+    }
+
+    /**
+     * Initiates an attack that holds the player back for as long as the weapon takes to be ready again, such as a bow
+     * that must be drawn.
+     *
+     * @param direction       The attack direction (using DIR_* constants)
+     * @param cooldownSeconds seconds before the player can attack again
+     * @return true if the attack started, false while the cooldown runs or the player is dead
+     */
+    public boolean startAttack(int direction, double cooldownSeconds) {
         if (attackTimer > 0 || isDead) {
             return false;
         }
         isAttacking = true;
-        attackTimer = DEFAULT_ATTACK_COOLDOWN;
+        attackTimer = cooldownSeconds;
         attackAnimationTime = 0;
         attackDirection = direction;
         return true;
