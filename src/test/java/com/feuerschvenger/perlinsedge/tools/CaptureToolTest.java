@@ -25,6 +25,11 @@ class CaptureToolTest {
     }
 
     @Test
+    void theShowcaseFlagAsksForTheImagesOfTheShowcase() {
+        assertEquals(CaptureTool.Selection.SHOWCASE, CaptureTool.select(new String[]{"--showcase"}));
+    }
+
+    @Test
     void typesOrSeedsAskForSingleCaptures() {
         assertEquals(CaptureTool.Selection.CUSTOM, CaptureTool.select(new String[]{"--types=DESERT"}));
         assertEquals(CaptureTool.Selection.CUSTOM, CaptureTool.select(new String[]{"--seeds=3", "--zoom=2"}));
@@ -57,6 +62,25 @@ class CaptureToolTest {
             assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{other, "--menu"}),
                     other);
         }
+    }
+
+    @Test
+    void theShowcaseFlagRefusesEveryOtherFlagInsteadOfIgnoringIt() {
+        for (var other : new String[]{"--menu", "--out=x", "--width=512", "--height=512", "--zoom=2", "--hour=9",
+                "--downscale=2", "--types=DESERT", "--seeds=3"}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> CaptureTool.select(new String[]{"--showcase", other}), other);
+            assertThrows(IllegalArgumentException.class,
+                    () -> CaptureTool.select(new String[]{other, "--showcase"}), other);
+        }
+    }
+
+    @Test
+    void theShowcaseFlagTakesNoValueAndCannotBeRepeated() {
+        assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"--showcase=true"}));
+        assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"showcase"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> CaptureTool.select(new String[]{"--showcase", "--showcase"}));
     }
 
     @Test

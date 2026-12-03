@@ -13,8 +13,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -26,12 +28,14 @@ import java.util.Set;
  * -Dexec.classpathScope=test -Dexec.mainClass=com.feuerschvenger.perlinsedge.tools.CaptureTool
  * -Dexec.args="--types=DESERT --seeds=7"}, or from the IDE.
  *
- * <p>With {@code --menu} it writes the images of the menus, a thumbnail for each map type and the backgrounds of the
+ * <p>With {@code --showcase} it plays the scripted scenes of {@link ShowcaseScenes}, each one a world set up in code
+ * and drawn with the real renderer and the real panels of the game, and writes them into {@code docs/images/showcase}.
+ * With {@code --menu} it writes the images of the menus, a thumbnail for each map type and the backgrounds of the
  * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
  * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. With neither it prints the usage and
- * writes nothing, so the shipped images are only replaced on request. An unknown or repeated flag, or {@code --menu}
- * together with any other flag, is an error. Arguments, all optional:
+ * writes nothing, so the shipped images are only replaced on request. An unknown or repeated flag, or {@code --menu} or
+ * {@code --showcase} together with any other flag, is an error. Arguments, all optional:
  * {@code --types=DESERT,ISLANDS} (default every type), {@code --seeds=1,2,3} (default 1),
  * {@code --width=1024}, {@code --height=768}, {@code --zoom=1.0}, {@code --hour=10.0} (the time of day on the 24 hour
  * clock), {@code --downscale=1} (how many rendered pixels make one written pixel) and
@@ -43,6 +47,9 @@ public final class CaptureTool {
 
     /** The folder the images of the menus are written to, where the game loads them from. */
     private static final Path RESOURCES = Path.of("src", "main", "resources", "assets", "gui", "captures");
+
+    /** The folder the images of the showcase are written to, which the public documentation shows. */
+    private static final Path SHOWCASE = Path.of("docs", "images", "showcase");
 
     /** The folder every capture is copied to for review. */
     private static final Path REVIEW = Path.of("docs", "private", "assets-raw", "captures");
@@ -59,14 +66,29 @@ public final class CaptureTool {
     /** The name of the flag that asks for the images of the menus. */
     private static final String MENU_NAME = "menu";
 
+    /** The flag that asks for the images of the showcase. */
+    private static final String SHOWCASE_FLAG = "--showcase";
+
+    /** The name of the flag that asks for the images of the showcase. */
+    private static final String SHOWCASE_NAME = "showcase";
+
     /** The flags that carry a value, written {@code --name=value}. */
     private static final Set<String> VALUE_FLAGS = Set.of("types", "seeds", "width", "height", "zoom", "hour",
             "downscale", "out");
 
     /** What the tool prints when it is asked for nothing. */
-    private static final String USAGE = "Nothing to capture. Use --menu to regenerate the images of the menus, or "
+    private static final String USAGE = "Nothing to capture. Use --menu to regenerate the images of the menus, "
+            + "--showcase to regenerate the images of the showcase, or "
             + "--types=A,B and/or --seeds=1,2 for single captures. Optional: --width, --height, --zoom, --hour, "
             + "--downscale, --out.";
+
+    /** The flags that ask for a fixed set of images and take no other flag, with what each one asks for. */
+    private static final Map<String, Selection> MODES = new LinkedHashMap<>();
+
+    static {
+        MODES.put(MENU_NAME, Selection.MENU);
+        MODES.put(SHOWCASE_NAME, Selection.SHOWCASE);
+    }
 
     /** What a command line asks the tool to write. */
     enum Selection {
@@ -74,6 +96,8 @@ public final class CaptureTool {
         NONE,
         /** The images of the menus. */
         MENU,
+        /** The images of the showcase. */
+        SHOWCASE,
         /** One image for each type and seed. */
         CUSTOM
     }
@@ -105,6 +129,8 @@ public final class CaptureTool {
                                 + ".png"));
                     }
                 }
+            } else if (selection == Selection.SHOWCASE) {
+                writeShowcase(Path.of(""));
             } else {
                 writeMenuSet(Path.of(""));
             }
@@ -136,6 +162,27 @@ public final class CaptureTool {
     }
 
     /**
+     * Writes the images of the showcase: every scene is drawn before the first image is written, so a failure while
+     * drawing never leaves a mix of old and new images.
+     *
+     * @param root the repository root, which must hold the {@code pom.xml}
+     * @throws IOException when an image cannot be written
+     * @throws IllegalStateException when the root holds no {@code pom.xml}
+     */
+    private static void writeShowcase(Path root) throws IOException {
+        requireRepositoryRoot(root);
+        final var scenes = ShowcaseScenes.all();
+        final var images = new ArrayList<BufferedImage>();
+        for (var scene : scenes) {
+            images.add(CaptureImages.toBuffered(FxToolkitSupport.onFx(() -> new ShowcaseCapture().render(scene))));
+        }
+        for (var index = 0; index < scenes.size(); index++) {
+            final var scene = scenes.get(index);
+            store(scene.world(), images.get(index), root.resolve(SHOWCASE).resolve(scene.file()));
+        }
+    }
+
+    /**
      * Checks that a folder is the repository root, so the relative output folders do not land somewhere else.
      *
      * @param root the folder to check
@@ -153,7 +200,8 @@ public final class CaptureTool {
      *
      * @param args the flags of the command line
      * @return what the command line asks the tool to write
-     * @throws IllegalArgumentException when a flag is unknown or repeated, or {@code --menu} comes with any other flag
+     * @throws IllegalArgumentException when a flag is unknown or repeated, or {@code --menu} or {@code --showcase}
+     *                                  comes with any other flag
      */
     static Selection select(String[] args) {
         final var seen = new HashSet<String>();
@@ -164,12 +212,13 @@ public final class CaptureTool {
                 throw new IllegalArgumentException("Repeated flag: --" + name);
             }
         }
-        final var menu = seen.contains(MENU_NAME);
-        if (menu && seen.size() > 1) {
-            throw new IllegalArgumentException("--menu cannot be combined with any other flag");
-        }
-        if (menu) {
-            return Selection.MENU;
+        for (var mode : MODES.keySet()) {
+            if (seen.contains(mode)) {
+                if (seen.size() > 1) {
+                    throw new IllegalArgumentException("--" + mode + " cannot be combined with any other flag");
+                }
+                return MODES.get(mode);
+            }
         }
         return seen.contains("types") || seen.contains("seeds") ? Selection.CUSTOM : Selection.NONE;
     }
@@ -178,6 +227,9 @@ public final class CaptureTool {
     private static Optional<String> nameOf(String arg) {
         if (MENU_FLAG.equals(arg)) {
             return Optional.of(MENU_NAME);
+        }
+        if (SHOWCASE_FLAG.equals(arg)) {
+            return Optional.of(SHOWCASE_NAME);
         }
         return VALUE_FLAGS.stream().filter(name -> arg.startsWith("--" + name + "=")).findFirst();
     }
