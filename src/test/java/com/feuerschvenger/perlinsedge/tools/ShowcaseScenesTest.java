@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,6 +24,7 @@ class ShowcaseScenesTest {
     /** How far from the anchor the structures of a scene are looked for. */
     private static final int REACH = 6;
 
+    /** Stages a scene on its real world. */
     private static ShowcaseStage stage(ShowcaseScene scene) {
         return new ShowcaseCapture().stage(scene);
     }
@@ -34,7 +36,7 @@ class ShowcaseScenesTest {
         lines.add("player " + player.getCurrentTileX() + "," + player.getCurrentTileY() + " "
                 + player.getActiveItemType() + " " + player.getHealth());
         stage.state().getCreatures().forEach(c -> lines.add(c.species() + " " + c.getCurrentTileX() + ","
-                + c.getCurrentTileY()));
+                + c.getCurrentTileY() + " " + c.getColor()));
         for (var dy = -REACH; dy <= REACH; dy++) {
             for (var dx = -REACH; dx <= REACH; dx++) {
                 final var tile = stage.at(dx, dy);
@@ -50,6 +52,7 @@ class ShowcaseScenesTest {
         return lines;
     }
 
+    /** Lists the kinds of structure that stand around the anchor. */
     private static Set<BuildingType> buildingsAround(ShowcaseStage stage) {
         final var types = EnumSet.noneOf(BuildingType.class);
         for (var dy = -REACH; dy <= REACH; dy++) {
@@ -64,6 +67,7 @@ class ShowcaseScenesTest {
         return types;
     }
 
+    /** Every scene writes its own PNG at the size of the showcase. */
     @Test
     void everySceneHasItsOwnPngFileAndTheSizeOfTheShowcase() {
         final var files = new HashSet<String>();
@@ -78,18 +82,20 @@ class ShowcaseScenesTest {
         assertEquals(6, files.size());
     }
 
+    /** Every scene has a living player with a pack and the camera near the anchor. */
     @Test
     void everySceneIsStagedWithTheSamePlayerInTheMiddleOfTheView() {
         for (var scene : ShowcaseScenes.all()) {
             final var stage = stage(scene);
 
             assertFalse(stage.state().getPlayer().isDead(), scene.file());
-            assertTrue(stage.state().getPlayer().getItems().stream().anyMatch(item -> item != null), scene.file());
+            assertTrue(stage.state().getPlayer().getItems().stream().anyMatch(Objects::nonNull), scene.file());
             assertTrue(Math.abs(stage.focus().x() - stage.anchor().x()) <= REACH, scene.file());
             assertTrue(Math.abs(stage.focus().y() - stage.anchor().y()) <= REACH, scene.file());
         }
     }
 
+    /** Staging a scene twice gives the same world, down to the colour of every creature. */
     @Test
     void theSameSceneIsStagedTheSameWayEveryTime() {
         for (var scene : ShowcaseScenes.all()) {
@@ -97,6 +103,7 @@ class ShowcaseScenesTest {
         }
     }
 
+    /** The combat scene holds a bow, an arrow in flight and a skeleton in its line. */
     @Test
     void theCombatSceneHoldsABowAnArrowInFlightAndASkeletonInItsLine() {
         final var stage = stage(new CombatScene());
@@ -110,6 +117,7 @@ class ShowcaseScenesTest {
         assertFalse(stage.state().getProjectiles().getFirst().isDone());
     }
 
+    /** The night scene is dark and lit by a fire and torches. */
     @Test
     void theNightSceneIsDarkAndLitByFireAndTorches() {
         final var stage = stage(new NightScene());
@@ -120,6 +128,7 @@ class ShowcaseScenesTest {
         assertTrue(buildingsAround(stage).containsAll(Set.of(BuildingType.CAMPFIRE, BuildingType.STANDING_TORCH)));
     }
 
+    /** The base scene is a fenced yard with workstations and a preview of the next piece. */
     @Test
     void theBaseSceneIsAFencedYardWithWorkstationsAndAPreviewOfTheNextPiece() {
         final var stage = stage(new BaseScene());
@@ -131,6 +140,7 @@ class ShowcaseScenesTest {
         assertEquals(BuildingType.STONE_OVEN, stage.ghost().orElseThrow().type());
     }
 
+    /** The crafting scene has a workbench and a pack to craft from. */
     @Test
     void theCraftingSceneHasAWorkbenchAndAPackToCraftFrom() {
         final var stage = stage(new CraftingScene());
@@ -140,6 +150,7 @@ class ShowcaseScenesTest {
                 new Item(ItemType.STONE, 1)) >= 3);
     }
 
+    /** The wildlife scene shows the animals of the wetland and a monster. */
     @Test
     void theWildlifeSceneShowsTheAnimalsOfTheWetlandAndAMonster() {
         final var stage = stage(new WildlifeScene());

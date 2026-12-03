@@ -8,17 +8,18 @@ import org.slf4j.LoggerFactory;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Takes captures of the game as it looks in play: a world is built for a map type and a seed, the camera is placed on
@@ -30,6 +31,8 @@ import java.util.Set;
  *
  * <p>With {@code --showcase} it plays the scripted scenes of {@link ShowcaseScenes}, each one a world set up in code
  * and drawn with the real renderer and the real panels of the game, and writes them into {@code docs/images/showcase}.
+ * Every image of a set is drawn before the first is written, and the set is written to temporary files that are moved
+ * into place together, so a failure never leaves a mix of old and new images.
  * With {@code --menu} it writes the images of the menus, a thumbnail for each map type and the backgrounds of the
  * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
@@ -60,17 +63,17 @@ public final class CaptureTool {
     /** The separator of the values of a list flag. */
     private static final String SEPARATOR = ",";
 
-    /** The flag that asks for the images of the menus. */
-    private static final String MENU_FLAG = "--menu";
+    /** The prefix of the name of a flag. */
+    private static final String DASHES = "--";
 
-    /** The name of the flag that asks for the images of the menus. */
-    private static final String MENU_NAME = "menu";
+    /** The repository root the output folders are resolved against when the tool runs from it. */
+    private static final Path ROOT = Path.of("");
 
-    /** The flag that asks for the images of the showcase. */
-    private static final String SHOWCASE_FLAG = "--showcase";
+    /** The prefix of the temporary files a set of images is written to before it is moved into place. */
+    private static final String TEMPORARY_PREFIX = "capture-";
 
-    /** The name of the flag that asks for the images of the showcase. */
-    private static final String SHOWCASE_NAME = "showcase";
+    /** The suffix of the temporary files a set of images is written to before it is moved into place. */
+    private static final String TEMPORARY_SUFFIX = ".tmp";
 
     /** The flags that carry a value, written {@code --name=value}. */
     private static final Set<String> VALUE_FLAGS = Set.of("types", "seeds", "width", "height", "zoom", "hour",
@@ -82,24 +85,80 @@ public final class CaptureTool {
             + "--types=A,B and/or --seeds=1,2 for single captures. Optional: --width, --height, --zoom, --hour, "
             + "--downscale, --out.";
 
-    /** The flags that ask for a fixed set of images and take no other flag, with what each one asks for. */
-    private static final Map<String, Selection> MODES = new LinkedHashMap<>();
+    /** The selections that are asked for by a flag of their own, which takes no other flag. */
+    private static final List<Selection> EXCLUSIVE = Stream.of(Selection.values())
+            .filter(selection -> selection.flag != null).toList();
 
-    static {
-        MODES.put(MENU_NAME, Selection.MENU);
-        MODES.put(SHOWCASE_NAME, Selection.SHOWCASE);
-    }
-
-    /** What a command line asks the tool to write. */
+    /** What a command line asks the tool to write, and how it writes it. */
     enum Selection {
         /** Nothing: the tool prints the usage. */
-        NONE,
+        NONE(null) {
+            /** Prints the usage and leaves the JavaFX toolkit alone, since nothing was drawn. */
+            @Override
+            void run(String[] args) {
+                write(args);
+            }
+
+            /** {@inheritDoc} */
+            @Override
+            void write(String[] args) {
+                LOG.info(USAGE);
+            }
+        },
         /** The images of the menus. */
-        MENU,
+        MENU("menu") {
+            /** {@inheritDoc} */
+            @Override
+            void write(String[] args) throws IOException {
+                writeMenuSet(ROOT);
+            }
+        },
         /** The images of the showcase. */
-        SHOWCASE,
+        SHOWCASE("showcase") {
+            /** {@inheritDoc} */
+            @Override
+            void write(String[] args) throws IOException {
+                writeShowcase(ROOT);
+            }
+        },
         /** One image for each type and seed. */
-        CUSTOM
+        CUSTOM(null) {
+            /** {@inheritDoc} */
+            @Override
+            void write(String[] args) throws IOException {
+                writeCustom(new Flags(args));
+            }
+        };
+
+        /** The name of the flag that asks for this selection alone, or null when no flag of its own does. */
+        private final String flag;
+
+        /** Creates a selection. */
+        Selection(String flag) {
+            this.flag = flag;
+        }
+
+        /**
+         * Writes what the selection stands for and closes the JavaFX toolkit the images were drawn with.
+         *
+         * @param args the flags of the command line
+         * @throws IOException when an image cannot be written
+         */
+        void run(String[] args) throws IOException {
+            try {
+                write(args);
+            } finally {
+                Platform.exit();
+            }
+        }
+
+        /**
+         * Writes the images the selection stands for.
+         *
+         * @param args the flags of the command line
+         * @throws IOException when an image cannot be written
+         */
+        abstract void write(String[] args) throws IOException;
     }
 
     /** Not instantiable: the class only holds {@code main}. */
@@ -113,35 +172,28 @@ public final class CaptureTool {
      * @throws IOException when an image cannot be written
      */
     public static void main(String[] args) throws IOException {
-        final var selection = select(args);
-        if (selection == Selection.NONE) {
-            LOG.info(USAGE);
-            return;
-        }
-        final var flags = new Flags(args);
-        try {
-            if (selection == Selection.CUSTOM) {
-                final var folder = flags.value("out").map(Path::of).orElse(REVIEW);
-                for (var type : flags.types()) {
-                    for (var seed : flags.seeds()) {
-                        final var spec = flags.spec(type, seed);
-                        store(spec, render(spec), folder.resolve(type.name().toLowerCase(Locale.ROOT) + "-" + seed
-                                + ".png"));
-                    }
-                }
-            } else if (selection == Selection.SHOWCASE) {
-                writeShowcase(Path.of(""));
-            } else {
-                writeMenuSet(Path.of(""));
+        select(args).run(args);
+    }
+
+    /**
+     * Writes one image for each type and seed of the flags, each into the folder of {@code --out}.
+     *
+     * @throws IOException when an image cannot be written
+     */
+    private static void writeCustom(Flags flags) throws IOException {
+        final var folder = flags.value("out").map(Path::of).orElse(REVIEW);
+        for (var type : flags.types()) {
+            for (var seed : flags.seeds()) {
+                final var spec = flags.spec(type, seed);
+                publish(List.of(new Output(spec, render(spec),
+                        folder.resolve(type.name().toLowerCase(Locale.ROOT) + "-" + seed + ".png"))));
             }
-        } finally {
-            Platform.exit();
         }
     }
 
     /**
-     * Writes the images of the menus: every one is rendered before the first is written, so a failure while
-     * rendering never leaves a mix of old and new images.
+     * Writes the images of the menus: every one is rendered before the first is written, and the set is published
+     * together, so a failure never leaves a mix of old and new images.
      *
      * @param root the repository root, which must hold the {@code pom.xml}
      * @throws IOException when an image cannot be written
@@ -150,20 +202,18 @@ public final class CaptureTool {
     private static void writeMenuSet(Path root) throws IOException {
         requireRepositoryRoot(root);
         final var jobs = CaptureJob.menuSet();
-        final var images = new ArrayList<BufferedImage>();
+        final var outputs = new ArrayList<Output>();
         for (var job : jobs) {
-            images.add(render(job.spec()));
+            final var image = render(job.spec());
+            outputs.add(new Output(job.spec(), image, root.resolve(RESOURCES).resolve(job.file())));
+            outputs.add(new Output(job.spec(), image, root.resolve(REVIEW).resolve(job.file())));
         }
-        for (var index = 0; index < jobs.size(); index++) {
-            final var job = jobs.get(index);
-            store(job.spec(), images.get(index), root.resolve(RESOURCES).resolve(job.file()),
-                    root.resolve(REVIEW).resolve(job.file()));
-        }
+        publish(outputs);
     }
 
     /**
-     * Writes the images of the showcase: every scene is drawn before the first image is written, so a failure while
-     * drawing never leaves a mix of old and new images.
+     * Writes the images of the showcase: every scene is drawn before the first image is written, and the set is
+     * published together, so a failure never leaves a mix of old and new images.
      *
      * @param root the repository root, which must hold the {@code pom.xml}
      * @throws IOException when an image cannot be written
@@ -172,14 +222,13 @@ public final class CaptureTool {
     private static void writeShowcase(Path root) throws IOException {
         requireRepositoryRoot(root);
         final var scenes = ShowcaseScenes.all();
-        final var images = new ArrayList<BufferedImage>();
+        final var outputs = new ArrayList<Output>();
         for (var scene : scenes) {
-            images.add(CaptureImages.toBuffered(FxToolkitSupport.onFx(() -> new ShowcaseCapture().render(scene))));
+            final var image = CaptureImages.toBuffered(
+                    FxToolkitSupport.onFx(() -> new ShowcaseCapture().render(scene)));
+            outputs.add(new Output(scene.world(), image, root.resolve(SHOWCASE).resolve(scene.file())));
         }
-        for (var index = 0; index < scenes.size(); index++) {
-            final var scene = scenes.get(index);
-            store(scene.world(), images.get(index), root.resolve(SHOWCASE).resolve(scene.file()));
-        }
+        publish(outputs);
     }
 
     /**
@@ -209,15 +258,16 @@ public final class CaptureTool {
             final var name = nameOf(arg).orElseThrow(
                     () -> new IllegalArgumentException("Unknown flag: " + arg + ". " + USAGE));
             if (!seen.add(name)) {
-                throw new IllegalArgumentException("Repeated flag: --" + name);
+                throw new IllegalArgumentException("Repeated flag: " + DASHES + name);
             }
         }
-        for (var mode : MODES.keySet()) {
-            if (seen.contains(mode)) {
+        for (var selection : EXCLUSIVE) {
+            if (seen.contains(selection.flag)) {
                 if (seen.size() > 1) {
-                    throw new IllegalArgumentException("--" + mode + " cannot be combined with any other flag");
+                    throw new IllegalArgumentException(DASHES + selection.flag
+                            + " cannot be combined with any other flag");
                 }
-                return MODES.get(mode);
+                return selection;
             }
         }
         return seen.contains("types") || seen.contains("seeds") ? Selection.CUSTOM : Selection.NONE;
@@ -225,13 +275,9 @@ public final class CaptureTool {
 
     /** Gives the name of a flag without its dashes, or nothing when the argument is not a known flag. */
     private static Optional<String> nameOf(String arg) {
-        if (MENU_FLAG.equals(arg)) {
-            return Optional.of(MENU_NAME);
-        }
-        if (SHOWCASE_FLAG.equals(arg)) {
-            return Optional.of(SHOWCASE_NAME);
-        }
-        return VALUE_FLAGS.stream().filter(name -> arg.startsWith("--" + name + "=")).findFirst();
+        return Stream.concat(EXCLUSIVE.stream().filter(selection -> (DASHES + selection.flag).equals(arg))
+                        .map(selection -> selection.flag),
+                VALUE_FLAGS.stream().filter(name -> arg.startsWith(DASHES + name + "="))).findFirst();
     }
 
     /** Renders a capture on the JavaFX thread and brings it to the size that is written. */
@@ -240,12 +286,54 @@ public final class CaptureTool {
         return CaptureImages.downscale(rendered, spec.downscale());
     }
 
-    /** Writes a rendered capture as a PNG, one copy for each file. */
-    private static void store(CaptureSpec spec, BufferedImage image, Path... files) throws IOException {
-        for (var file : files) {
-            CaptureImages.write(image, file);
-            LOG.info("{} {}x{} seed {} written to {}", spec.type(), spec.outputWidth(), spec.outputHeight(),
-                    spec.seed(), file.toAbsolutePath());
+    /**
+     * A rendered image and the file it is written to.
+     *
+     * @param spec  the capture the image shows, which the log line describes
+     * @param image the image
+     * @param file  the file the image is written to
+     */
+    record Output(CaptureSpec spec, BufferedImage image, Path file) {
+    }
+
+    /**
+     * Writes every image as a PNG: all of them go to temporary files in the folders they are bound for first, and only
+     * when every one is written are they moved into place, so an I/O failure while writing never replaces any image
+     * and a set never ends up half old and half new. The move is atomic where the file system allows it.
+     *
+     * @param outputs the images and their files
+     * @throws IOException when an image cannot be written or moved
+     */
+    static void publish(List<Output> outputs) throws IOException {
+        final var staged = new ArrayList<Path>();
+        try {
+            for (var output : outputs) {
+                final var folder = output.file().toAbsolutePath().getParent();
+                Files.createDirectories(folder);
+                final var temporary = Files.createTempFile(folder, TEMPORARY_PREFIX, TEMPORARY_SUFFIX);
+                staged.add(temporary);
+                CaptureImages.write(output.image(), temporary);
+            }
+            for (var index = 0; index < outputs.size(); index++) {
+                final var output = outputs.get(index);
+                move(staged.get(index), output.file());
+                final var spec = output.spec();
+                LOG.info("{} {}x{} seed {} written to {}", spec.type(), spec.outputWidth(), spec.outputHeight(),
+                        spec.seed(), output.file().toAbsolutePath());
+            }
+        } finally {
+            for (var temporary : staged) {
+                Files.deleteIfExists(temporary);
+            }
+        }
+    }
+
+    /** Moves a written file over its target in one step when the file system can, and by replacing it otherwise. */
+    private static void move(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

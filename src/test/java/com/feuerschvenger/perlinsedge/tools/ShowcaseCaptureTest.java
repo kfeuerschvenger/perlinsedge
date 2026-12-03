@@ -13,10 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The images of the showcase: drawn with the screen of the game, and the same every time. */
 class ShowcaseCaptureTest {
 
+    /** Draws a scene on the JavaFX thread. */
     private static BufferedImage render(ShowcaseScene scene) {
         return FxToolkitSupport.onFx(() -> CaptureImages.toBuffered(new ShowcaseCapture().render(scene)));
     }
 
+    /** Counts the different colours of an image. */
     private static int distinctColours(BufferedImage image) {
         final var colours = new HashSet<Integer>();
         for (var y = 0; y < image.getHeight(); y++) {
@@ -27,6 +29,7 @@ class ShowcaseCaptureTest {
         return colours.size();
     }
 
+    /** Every scene is drawn at the size of the showcase with more than a flat fill. */
     @Test
     void everySceneIsDrawnAtTheSizeOfTheShowcaseWithMoreThanAFlatFill() {
         for (var scene : ShowcaseScenes.all()) {
@@ -38,6 +41,7 @@ class ShowcaseCaptureTest {
         }
     }
 
+    /** A scene drawn twice gives the same pixels. */
     @Test
     void theSameSceneIsDrawnPixelForPixelTheSameEveryTime() {
         for (var scene : ShowcaseScenes.all()) {
@@ -52,6 +56,7 @@ class ShowcaseCaptureTest {
         }
     }
 
+    /** Drawing a scene puts the configured map type back. */
     @Test
     void drawingASceneLeavesTheConfiguredMapTypeAsItWas() {
         final var before = AppConfig.getInstance().world().getCurrentMapType();
@@ -61,6 +66,7 @@ class ShowcaseCaptureTest {
         assertEquals(before, AppConfig.getInstance().world().getCurrentMapType());
     }
 
+    /** The crafting scene shows its open panel over the world. */
     @Test
     void theCraftingSceneShowsTheOpenPanelOverTheWorld() {
         final var open = render(new CraftingScene());
@@ -80,23 +86,29 @@ class ShowcaseCaptureTest {
 
     /** The crafting scene with its panel left closed. */
     private static final class ClosedCrafting implements ShowcaseScene {
+
+        /** The scene this one stages and frames as it does. */
         private final CraftingScene scene = new CraftingScene();
 
+        /** {@inheritDoc} */
         @Override
         public String file() {
             return scene.file();
         }
 
+        /** {@inheritDoc} */
         @Override
         public CaptureSpec world() {
             return scene.world();
         }
 
+        /** {@inheritDoc} */
         @Override
         public int siteRadius() {
             return scene.siteRadius();
         }
 
+        /** {@inheritDoc} */
         @Override
         public void stage(ShowcaseStage stage) {
             scene.stage(stage);

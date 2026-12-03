@@ -4,6 +4,10 @@ import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
 
+import static com.feuerschvenger.perlinsedge.tools.ShowcaseScenes.ANCHOR;
+import static com.feuerschvenger.perlinsedge.tools.ShowcaseScenes.NO_TURN;
+import static com.feuerschvenger.perlinsedge.tools.ShowcaseScenes.TOOL;
+
 /**
  * A homestead: a fenced yard with a gate, a workbench, a furnace, an anvil, a chest and a campfire, and the palette of
  * building pieces with a stone oven about to be placed.
@@ -37,6 +41,45 @@ final class BaseScene implements ShowcaseScene {
     /** How many units of coal, iron ingots and fibre the player carries, so most pieces are affordable. */
     private static final int SUPPLIES = 10;
 
+    /** The row from the anchor the workbench, the furnace and the anvil stand in. */
+    private static final int STATION_ROW = -2;
+
+    /** The column from the anchor the workbench stands at. */
+    private static final int WORKBENCH_X = -2;
+
+    /** The column from the anchor the furnace stands at. */
+    private static final int FURNACE_X = 0;
+
+    /** The column from the anchor the anvil stands at. */
+    private static final int ANVIL_X = 2;
+
+    /** The column from the anchor the chest stands at. */
+    private static final int CHEST_X = -2;
+
+    /** The row from the anchor the chest stands at. */
+    private static final int CHEST_Y = 1;
+
+    /** The column from the anchor the campfire burns at. */
+    private static final int CAMPFIRE_X = 1;
+
+    /** The row from the anchor the campfire burns at. */
+    private static final int CAMPFIRE_Y = 2;
+
+    /** How many units of ore, coal or logs the furnace and the campfire are loaded with. */
+    private static final int LOAD_UNITS = 2;
+
+    /** The column from the anchor the stone oven is about to be placed at. */
+    private static final int OVEN_X = 2;
+
+    /** The row from the anchor the stone oven is about to be placed at. */
+    private static final int OVEN_Y = 0;
+
+    /** The column and the row from the anchor the camera looks at. */
+    private static final int FOCUS = 2;
+
+    /** The way the gate on the side of the yard that runs along the other axis faces. */
+    private static final int SIDE_GATE_TURN = 1;
+
     /** {@inheritDoc} */
     @Override
     public String file() {
@@ -60,38 +103,39 @@ final class BaseScene implements ShowcaseScene {
     public void stage(ShowcaseStage stage) {
         stage.clearGround(RADIUS);
         fence(stage);
-        stage.place(BuildingType.WORKBENCH, -2, -2, 0)
-                .place(BuildingType.FURNACE, 0, -2, 0)
-                .load(0, -2, ItemType.IRON_ORE, 2).load(0, -2, ItemType.COAL, 2)
-                .place(BuildingType.ANVIL, 2, -2, 0)
-                .place(BuildingType.CHEST, -2, 1, 0)
-                .place(BuildingType.CAMPFIRE, 1, 2, 0)
-                .load(1, 2, ItemType.WOOD_LOG, 2)
-                .give(ItemType.HAMMER, 1).give(ItemType.AXE, 1).give(ItemType.WOOD_PLANK, PLANKS)
+        stage.place(BuildingType.WORKBENCH, WORKBENCH_X, STATION_ROW, NO_TURN)
+                .place(BuildingType.FURNACE, FURNACE_X, STATION_ROW, NO_TURN)
+                .load(FURNACE_X, STATION_ROW, ItemType.IRON_ORE, LOAD_UNITS)
+                .load(FURNACE_X, STATION_ROW, ItemType.COAL, LOAD_UNITS)
+                .place(BuildingType.ANVIL, ANVIL_X, STATION_ROW, NO_TURN)
+                .place(BuildingType.CHEST, CHEST_X, CHEST_Y, NO_TURN)
+                .place(BuildingType.CAMPFIRE, CAMPFIRE_X, CAMPFIRE_Y, NO_TURN)
+                .load(CAMPFIRE_X, CAMPFIRE_Y, ItemType.WOOD_LOG, LOAD_UNITS)
+                .give(ItemType.HAMMER, TOOL).give(ItemType.AXE, TOOL).give(ItemType.WOOD_PLANK, PLANKS)
                 .give(ItemType.WOOD_LOG, BULK).give(ItemType.STONE, BULK).give(ItemType.STONE_BRICK, BRICKS)
                 .give(ItemType.COAL, SUPPLIES).give(ItemType.IRON_INGOT, SUPPLIES).give(ItemType.FIBER, SUPPLIES)
                 .hold(ItemType.HAMMER)
-                .placePlayer(0, 0)
-                .previewBuilding(BuildingType.STONE_OVEN, 2, 0, 0)
-                .focusOn(2, 2);
+                .placePlayer(ANCHOR, ANCHOR)
+                .previewBuilding(BuildingType.STONE_OVEN, OVEN_X, OVEN_Y, NO_TURN)
+                .focusOn(FOCUS, FOCUS);
     }
 
     /** Closes the yard with a fence on its four sides and a gate in the middle of the side that faces the viewer. */
     private static void fence(ShowcaseStage stage) {
         for (var step = -FENCE; step <= FENCE; step++) {
-            stage.place(BuildingType.FENCE, step, -FENCE, 0);
-            if (step != 0) {
-                stage.place(BuildingType.FENCE, step, FENCE, 0);
+            stage.place(BuildingType.FENCE, step, -FENCE, NO_TURN);
+            if (step != ANCHOR) {
+                stage.place(BuildingType.FENCE, step, FENCE, NO_TURN);
             }
         }
         for (var step = 1 - FENCE; step < FENCE; step++) {
-            stage.place(BuildingType.FENCE, -FENCE, step, 0);
-            if (step != 0) {
-                stage.place(BuildingType.FENCE, FENCE, step, 0);
+            stage.place(BuildingType.FENCE, -FENCE, step, NO_TURN);
+            if (step != ANCHOR) {
+                stage.place(BuildingType.FENCE, FENCE, step, NO_TURN);
             }
         }
-        stage.place(BuildingType.FENCE_GATE, FENCE, 0, 1);
-        stage.place(BuildingType.FENCE_GATE, 0, FENCE, 0);
+        stage.place(BuildingType.FENCE_GATE, FENCE, ANCHOR, SIDE_GATE_TURN);
+        stage.place(BuildingType.FENCE_GATE, ANCHOR, FENCE, NO_TURN);
     }
 
     /** {@inheritDoc} */

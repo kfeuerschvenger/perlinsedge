@@ -10,8 +10,7 @@ import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.buildings.BuildingType;
-import com.feuerschvenger.perlinsedge.domain.entities.buildings.Chest;
-import com.feuerschvenger.perlinsedge.domain.entities.buildings.ProcessingStation;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureFactory;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
@@ -22,12 +21,14 @@ import com.feuerschvenger.perlinsedge.domain.world.model.SpawnPoint;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * The hands of a {@link ShowcaseScene}: it places the player, the creatures, the structures and the items of a scene on
  * a world, with the managers the game itself uses, so a scene holds only what the game can hold. Every position is an
  * offset in tiles from the anchor of the scene, along the axes of the map: a larger X is down and to the right on the
- * screen and a larger Y is down and to the left. The stage keeps no randomness, so the same calls give the same world.
+ * screen and a larger Y is down and to the left. The stage keeps no randomness of its own, and the colour a creature
+ * would pick at random is named by the scene, so the same calls give the same world.
  */
 final class ShowcaseStage {
 
@@ -57,6 +58,9 @@ final class ShowcaseStage {
 
     /** Places the structures with the rules of the game. */
     private final BuildingManager buildings;
+
+    /** Opens the containers the player interacts with, which is how a chest is reached. */
+    private final ContainerManager containers = new ContainerManager();
 
     /** Flies the shots of the scene. */
     private final CombatManager combat;
@@ -91,7 +95,7 @@ final class ShowcaseStage {
         this.anchor = anchor;
         this.focus = anchor;
         this.recipes = new RecipeManager();
-        this.buildings = new BuildingManager(state, recipes, new ContainerManager());
+        this.buildings = new BuildingManager(state, recipes, containers);
         this.combat = new CombatManager(state);
         state.setCreatures(List.of());
         state.getPlayer().setPosition(anchor.x(), anchor.y());
@@ -164,19 +168,21 @@ final class ShowcaseStage {
 
     /**
      * Walks the player to a tile with the pathfinding and the walk cycle of the game, so it ends up facing the way it
-     * went. A walk that cannot start leaves the player where it is.
+     * went.
      *
      * @param dx the columns from the anchor
      * @param dy the rows from the anchor
      * @return this stage
+     * @throws IllegalStateException when the walk cannot start
      */
     ShowcaseStage walkPlayerTo(int dx, int dy) {
         final var player = state.getPlayer();
         final var target = at(dx, dy);
-        if (player.moveTo(state.getCurrentMap(), target.x(), target.y())) {
-            for (var step = 0; step < MAX_WALK_STEPS && player.isMoving(); step++) {
-                player.update(STEP_SECONDS);
-            }
+        if (!player.moveTo(state.getCurrentMap(), target.x(), target.y())) {
+            throw new IllegalStateException("The player cannot walk to " + target);
+        }
+        for (var step = 0; step < MAX_WALK_STEPS && player.isMoving(); step++) {
+            player.update(STEP_SECONDS);
         }
         return this;
     }
@@ -272,11 +278,34 @@ final class ShowcaseStage {
      * @throws IllegalStateException when no tile within {@link #SPAWN_REACH} of the offset suits the species
      */
     ShowcaseStage spawn(Species species, int dx, int dy) {
+        create(species, dx, dy);
+        return this;
+    }
+
+    /**
+     * Puts a creature on the tile nearest to an offset, as {@link #spawn(Species, int, int)} does, and gives it a
+     * colour, for a species whose colour the game picks at random.
+     *
+     * @param species the kind of creature
+     * @param dx      the columns from the anchor
+     * @param dy      the rows from the anchor
+     * @param colour  the colour of the creature
+     * @return this stage
+     * @throws IllegalStateException when no tile within {@link #SPAWN_REACH} of the offset suits the species
+     */
+    ShowcaseStage spawn(Species species, int dx, int dy, Rgba colour) {
+        create(species, dx, dy).setColor(colour);
+        return this;
+    }
+
+    /** Adds a creature of a species to the world on the free tile of its habitat nearest to an offset. */
+    private Creature create(Species species, int dx, int dy) {
         final var tile = habitatTileNear(species, at(dx, dy));
         final var all = new ArrayList<>(state.getCreatures());
-        all.add(CreatureFactory.create(species, tile.x(), tile.y(), all.size()));
+        final var creature = CreatureFactory.create(species, tile.x(), tile.y(), all.size());
+        all.add(creature);
         state.setCreatures(all);
-        return this;
+        return creature;
     }
 
     /** Finds the free tile of the habitat of a species nearest to a tile, ring by ring and row by row. */
@@ -316,16 +345,18 @@ final class ShowcaseStage {
      * @throws IllegalStateException when the game refuses the structure on that tile
      */
     ShowcaseStage place(BuildingType type, int dx, int dy, int rotation) {
-        final var player = state.getPlayer();
-        final var saved = new ArrayList<>(player.getInventory());
-        player.clearInventory();
-        recipes.getBuildingRecipeByType(type).ifPresent(recipe -> recipe.ingredients()
-                .forEach(ingredient -> player.addItem(new Item(ingredient.itemType(), ingredient.quantity()))));
-        select(type, rotation);
         final var tile = at(dx, dy);
-        final var placed = buildings.placeBuilding(tile.x(), tile.y());
-        buildings.setSelectedBuildingType(null);
-        player.setItems(saved);
+        final var stock = new ArrayList<Item>();
+        recipes.getBuildingRecipeByType(type).ifPresent(recipe -> recipe.ingredients()
+                .forEach(ingredient -> stock.add(new Item(ingredient.itemType(), ingredient.quantity()))));
+        final var placed = withPack(stock, () -> {
+            select(type, rotation);
+            try {
+                return buildings.placeBuilding(tile.x(), tile.y());
+            } finally {
+                buildings.setSelectedBuildingType(null);
+            }
+        });
         if (!placed) {
             throw new IllegalStateException("The game refuses a " + type + " at " + tile);
         }
@@ -333,8 +364,27 @@ final class ShowcaseStage {
     }
 
     /**
-     * Loads units into the station on a tile, the fuel and the things it processes, one unit at a time as the player
-     * does, so a campfire that is given logs burns and shows its light.
+     * Runs an action with the pack of the player replaced by a stock, and puts the pack and the hand back as they were
+     * afterwards, also when the action fails.
+     */
+    private boolean withPack(List<Item> stock, BooleanSupplier action) {
+        final var player = state.getPlayer();
+        final var saved = new ArrayList<>(player.getInventory());
+        final var hand = player.getSelectedHotbarIndex();
+        player.clearInventory();
+        stock.forEach(player::addItem);
+        try {
+            return action.getAsBoolean();
+        } finally {
+            player.setItems(saved);
+            player.selectHotbarSlot(hand);
+        }
+    }
+
+    /**
+     * Loads units into the station on a tile, the fuel and the things it processes, one unit at a time with a click on
+     * the station as the player does, so a campfire that is given logs burns and shows its light. The units come from a
+     * spare stock, so the pack of the player is what it was.
      *
      * @param dx    the columns from the anchor
      * @param dy    the rows from the anchor
@@ -345,19 +395,22 @@ final class ShowcaseStage {
      */
     ShowcaseStage load(int dx, int dy, ItemType type, int units) {
         final var tile = at(dx, dy);
-        if (!(state.getCurrentMap().getTile(tile.x(), tile.y()).getBuilding() instanceof ProcessingStation station)) {
-            throw new IllegalStateException("There is no station at " + tile);
-        }
-        for (var unit = 0; unit < units; unit++) {
-            if (station.load(type) != ProcessingStation.LoadResult.LOADED) {
-                throw new IllegalStateException("The station at " + tile + " takes no more " + type);
+        final var player = state.getPlayer();
+        final var loaded = withPack(List.of(new Item(type, units)), () -> {
+            player.selectHotbarSlot(0);
+            for (var unit = 0; unit < units && player.getActiveItem() != null; unit++) {
+                buildings.interactWithBuilding(tile.x(), tile.y());
             }
+            return player.getItemCount(new Item(type, 1)) == 0;
+        });
+        if (!loaded) {
+            throw new IllegalStateException("There is no station at " + tile + " that takes " + units + " " + type);
         }
         return this;
     }
 
     /**
-     * Stores items in the chest on a tile.
+     * Stores items in the chest on a tile, which is opened with a click as the player does.
      *
      * @param dx    the columns from the anchor
      * @param dy    the rows from the anchor
@@ -367,9 +420,13 @@ final class ShowcaseStage {
      */
     ShowcaseStage fillChest(int dx, int dy, Item... items) {
         final var tile = at(dx, dy);
-        if (!(state.getCurrentMap().getTile(tile.x(), tile.y()).getBuilding() instanceof Chest chest)) {
+        containers.closeContainer();
+        buildings.interactWithBuilding(tile.x(), tile.y());
+        if (!containers.isContainerOpen()) {
             throw new IllegalStateException("There is no chest at " + tile);
         }
+        final var chest = containers.getOpenContainer();
+        containers.closeContainer();
         for (var item : items) {
             chest.addItem(item);
         }

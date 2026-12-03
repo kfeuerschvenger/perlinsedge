@@ -13,6 +13,15 @@ final class ShowcaseScenes {
     /** The height of every showcase image, in pixels. */
     static final int HEIGHT = 720;
 
+    /** How many of a tool, a weapon or a bow the player carries. */
+    static final int TOOL = 1;
+
+    /** The rotation of a structure that is placed as it comes. */
+    static final int NO_TURN = 0;
+
+    /** The offset of the anchor of a scene from itself, in tiles. */
+    static final int ANCHOR = 0;
+
     /** Not instantiable: the class only holds the list of scenes. */
     private ShowcaseScenes() {
     }

@@ -9,11 +9,14 @@ import com.feuerschvenger.perlinsedge.domain.entities.buildings.Chest;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
+import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import com.feuerschvenger.perlinsedge.domain.world.model.SpawnPoint;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,13 +29,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The hands of a showcase scene: everything it places goes through the rules of the game. */
 class ShowcaseStageTest {
 
+    /** The width and the height of the test map, in tiles. */
     private static final int MAP_SIZE = 40;
+
+    /** The tile the stage is built around. */
     private static final SpawnPoint ANCHOR = new SpawnPoint(20, 20);
+
+    /** The health a player starts with. */
     private static final double FULL_HEALTH = 100.0;
 
+    /** The world the stage works on. */
     private GameStateManager state;
+
+    /** The stage under test. */
     private ShowcaseStage stage;
 
+    /** Builds a grass map with a player and a stage on it. */
     @BeforeEach
     void setUp() {
         state = new GameStateManager();
@@ -41,10 +53,12 @@ class ShowcaseStageTest {
         stage = new ShowcaseStage(state, ANCHOR);
     }
 
+    /** Gives the tile the player stands on. */
     private SpawnPoint playerTile() {
         return new SpawnPoint(state.getPlayer().getCurrentTileX(), state.getPlayer().getCurrentTileY());
     }
 
+    /** The stage starts with no creature, the player on the anchor and the camera on it. */
     @Test
     void theStageStartsEmptyWithThePlayerOnTheAnchorAndTheCameraOnIt() {
         assertEquals(ANCHOR, playerTile());
@@ -53,6 +67,7 @@ class ShowcaseStageTest {
         assertTrue(stage.ghost().isEmpty());
     }
 
+    /** An offset is added to the anchor, whatever it is used for. */
     @Test
     void offsetsAreCountedFromTheAnchor() {
         assertEquals(new SpawnPoint(23, 18), stage.at(3, -2));
@@ -62,6 +77,7 @@ class ShowcaseStageTest {
         assertEquals(new SpawnPoint(16, 25), playerTile());
     }
 
+    /** The cost of a structure comes out of a spare stock, never out of the pack of the player. */
     @Test
     void aStructureIsPlacedByTheBuildingManagerAndPaidForOutOfASpareStock() {
         stage.give(ItemType.AXE, 1);
@@ -70,10 +86,11 @@ class ShowcaseStageTest {
 
         assertEquals(BuildingType.WORKBENCH, state.getCurrentMap().getTile(22, 20).getBuilding().getType());
         assertEquals(ItemType.AXE, state.getPlayer().getItemAt(0).getType());
-        assertEquals(1, state.getPlayer().getItems().stream().filter(item -> item != null).count(),
+        assertEquals(1, state.getPlayer().getItems().stream().filter(Objects::nonNull).count(),
                 "the cost of the piece is not taken from the pack of the player");
     }
 
+    /** A structure the game refuses is an exception, so a scene never has a silent gap. */
     @Test
     void aStructureTheGameRefusesIsAnErrorNotASilentGap() {
         stage.clearGround(1);
@@ -84,6 +101,20 @@ class ShowcaseStageTest {
                 "the player stands on the tile");
     }
 
+    /** A refused structure leaves the pack and the hand of the player as they were. */
+    @Test
+    void aRefusedStructureLeavesThePackAndTheHandAsTheyWere() {
+        stage.give(ItemType.AXE, 1).give(ItemType.BOW, 1).hold(ItemType.BOW);
+        state.getCurrentMap().getTile(22, 20).setType(TileType.DEEP_WATER);
+
+        assertThrows(IllegalStateException.class, () -> stage.place(BuildingType.CHEST, 2, 0, 0));
+
+        assertEquals(ItemType.AXE, state.getPlayer().getItemAt(0).getType());
+        assertEquals(ItemType.BOW, state.getPlayer().getActiveItemType());
+        assertEquals(2, state.getPlayer().getItems().stream().filter(Objects::nonNull).count());
+    }
+
+    /** A structure is placed facing the way the scene asks. */
     @Test
     void aStructureThatTurnsIsPlacedFacingTheWayAsked() {
         stage.place(BuildingType.CHEST, 3, 0, 2);
@@ -91,6 +122,7 @@ class ShowcaseStageTest {
         assertEquals(2, state.getCurrentMap().getTile(23, 20).getBuilding().getRotation());
     }
 
+    /** A campfire given logs through a click on it burns and lights the world. */
     @Test
     void aCampfireThatIsGivenLogsBurnsAndLightsTheWorld() {
         stage.place(BuildingType.CAMPFIRE, 2, 0, 0);
@@ -103,6 +135,19 @@ class ShowcaseStageTest {
         assertEquals(2, campfire.count(ItemType.WOOD_LOG));
     }
 
+    /** The units of a load come from a spare stock, so the pack and the hand are what they were. */
+    @Test
+    void loadingLeavesThePackAndTheHandAsTheyWere() {
+        stage.give(ItemType.AXE, 1).give(ItemType.BOW, 1).hold(ItemType.BOW);
+        stage.place(BuildingType.CAMPFIRE, 2, 0, 0);
+
+        stage.load(2, 0, ItemType.WOOD_LOG, 2);
+
+        assertEquals(ItemType.BOW, state.getPlayer().getActiveItemType());
+        assertEquals(2, state.getPlayer().getItems().stream().filter(Objects::nonNull).count());
+    }
+
+    /** Loading where there is no station, more than it takes or what it refuses is an exception. */
     @Test
     void loadingWhereThereIsNoStationOrMoreThanItTakesIsAnError() {
         stage.place(BuildingType.CAMPFIRE, 2, 0, 0);
@@ -112,17 +157,27 @@ class ShowcaseStageTest {
         assertThrows(IllegalStateException.class, () -> stage.load(2, 0, ItemType.AXE, 1));
     }
 
+    /** A chest is opened with a click and receives the items. */
     @Test
     void aChestIsFilledWithItems() {
         stage.place(BuildingType.CHEST, 2, 0, 0);
+        final var stone = new Item(ItemType.STONE, 5);
 
-        stage.fillChest(2, 0, new Item(ItemType.STONE, 5));
+        stage.fillChest(2, 0, stone);
 
         final var chest = (Chest) state.getCurrentMap().getTile(22, 20).getBuilding();
         assertEquals(ItemType.STONE, chest.getItemAt(0).getType());
-        assertThrows(IllegalStateException.class, () -> stage.fillChest(5, 5, new Item(ItemType.STONE, 1)));
     }
 
+    /** Filling a tile that holds no chest is an exception. */
+    @Test
+    void fillingWhereThereIsNoChestIsAnError() {
+        final var stone = new Item(ItemType.STONE, 1);
+
+        assertThrows(IllegalStateException.class, () -> stage.fillChest(5, 5, stone));
+    }
+
+    /** Clearing the ground removes the resources on the square and leaves the rest. */
     @Test
     void clearingGroundTakesTheResourcesOffTheSquare() {
         Maps.place(state.getCurrentMap(), 21, 21, ResourceType.TREE);
@@ -134,6 +189,7 @@ class ShowcaseStageTest {
         assertTrue(state.getCurrentMap().getTile(25, 25).hasResource(), "outside the square nothing changes");
     }
 
+    /** The hotbar fills in order and the hand holds the item asked for. */
     @Test
     void theHotbarFillsInOrderAndTheHandHoldsWhatIsAsked() {
         stage.give(ItemType.AXE, 1).give(ItemType.BOW, 1).give(ItemType.ARROW, 12).hold(ItemType.BOW);
@@ -145,6 +201,7 @@ class ShowcaseStageTest {
         assertNull(state.getPlayer().getActiveItem());
     }
 
+    /** A hurt player keeps the health and loses the flash of the hit. */
     @Test
     void aHurtPlayerKeepsTheHealthAndLosesTheFlashOfTheHit() {
         stage.hurtPlayerTo(70);
@@ -154,6 +211,7 @@ class ShowcaseStageTest {
         assertEquals(FULL_HEALTH, state.getPlayer().getMaxHealth(), 1e-9);
     }
 
+    /** A walk ends on the tile, facing the way the player went. */
     @Test
     void aWalkLeavesThePlayerOnTheTileFacingTheWayItWent() {
         stage.walkPlayerTo(4, 0);
@@ -162,6 +220,16 @@ class ShowcaseStageTest {
         assertEquals(Entity.DIR_RIGHT, state.getPlayer().getDirection());
     }
 
+    /** A walk to a tile the player cannot reach is an exception. */
+    @Test
+    void aWalkThatCannotStartIsAnError() {
+        state.getCurrentMap().getTile(24, 20).setType(TileType.DEEP_WATER);
+
+        assertThrows(IllegalStateException.class, () -> stage.walkPlayerTo(4, 0));
+        assertEquals(ANCHOR, playerTile());
+    }
+
+    /** A creature goes to the nearest tile its habitat accepts. */
     @Test
     void aCreatureSnapsToTheNearestTileOfItsHabitat() {
         // Ducks keep to the water and the shore, so the duck goes to the stream two tiles away, not to the open grass
@@ -179,6 +247,17 @@ class ShowcaseStageTest {
         assertEquals(1, Math.abs(duck.getCurrentTileX() - ANCHOR.x()), "the nearest tile of the shore");
     }
 
+    /** A creature named with a colour has that colour, whatever the game would have picked at random. */
+    @Test
+    void aCreatureIsGivenTheColourTheSceneNames() {
+        final var colour = Rgba.LIGHT_PINK;
+
+        stage.spawn(Species.SLIME, 3, 0, colour);
+
+        assertEquals(colour, state.getCreatures().getFirst().getColor());
+    }
+
+    /** Two creatures never share a tile, nor does one stand on the player. */
     @Test
     void twoCreaturesNeverShareATileOrTheTileOfThePlayer() {
         stage.spawn(Species.SLIME, 0, 0).spawn(Species.SLIME, 0, 0).spawn(Species.SLIME, 0, 0);
@@ -189,6 +268,7 @@ class ShowcaseStageTest {
         assertFalse(tiles.contains(ANCHOR));
     }
 
+    /** A creature with no suitable tile within reach is an exception. */
     @Test
     void aCreatureWithNoTileWithinReachIsAnError() {
         for (var y = 0; y < MAP_SIZE; y++) {
@@ -200,6 +280,7 @@ class ShowcaseStageTest {
         assertThrows(IllegalStateException.class, () -> stage.spawn(Species.SKELETON, 0, 0));
     }
 
+    /** An arrow is caught in flight, between the shooter and the target. */
     @Test
     void anArrowIsCaughtInFlightBetweenTheShooterAndTheTarget() {
         stage.give(ItemType.BOW, 1).placePlayer(4, 0).spawn(Species.SKELETON, -4, 0);
@@ -214,6 +295,7 @@ class ShowcaseStageTest {
         assertTrue(arrow.getX() > skeleton.getPosX(), "it has not reached the skeleton");
     }
 
+    /** The preview stands on the tile under the pointer, tinted by the colour the game gives it. */
     @Test
     void thePreviewStandsOnTheTileUnderThePointerAndIsTintedByWhatTheGameSays() {
         stage.give(ItemType.HAMMER, 1).give(ItemType.WOOD_PLANK, 4);

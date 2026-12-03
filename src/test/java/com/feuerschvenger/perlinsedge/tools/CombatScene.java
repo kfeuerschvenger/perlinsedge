@@ -5,6 +5,8 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
 
+import static com.feuerschvenger.perlinsedge.tools.ShowcaseScenes.TOOL;
+
 /** A duel in the snow: the player draws a bow on a skeleton and an arrow is already in flight between them. */
 final class CombatScene implements ShowcaseScene {
 
@@ -35,6 +37,9 @@ final class CombatScene implements ShowcaseScene {
     /** How many tiles the skeleton stands from the player along the axis they face each other on. */
     private static final int GAP = 4;
 
+    /** How many healing potions the player carries. */
+    private static final int POTIONS = 2;
+
     /** {@inheritDoc} */
     @Override
     public String file() {
@@ -57,8 +62,8 @@ final class CombatScene implements ShowcaseScene {
     @Override
     public void stage(ShowcaseStage stage) {
         stage.clearGround(RADIUS)
-                .give(ItemType.BOW, 1).give(ItemType.SWORD, 1).give(ItemType.ARROW, ARROWS)
-                .give(ItemType.POTION_HEALTH, 2)
+                .give(ItemType.BOW, TOOL).give(ItemType.SWORD, TOOL).give(ItemType.ARROW, ARROWS)
+                .give(ItemType.POTION_HEALTH, POTIONS)
                 .hold(ItemType.BOW)
                 .hurtPlayerTo(HEALTH)
                 .placePlayer(GAP / 2, 0)

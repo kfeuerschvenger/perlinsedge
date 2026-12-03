@@ -165,12 +165,16 @@ final class ShowcaseScreen {
      * The list is in the order the player sees it, the recipes that can be crafted first.
      *
      * @param index the position in the list, from 0
-     * @throws IllegalStateException when the list has no recipe at that position
+     * @throws IllegalStateException when no crafting list is open or it has no recipe at that position
      */
     void clickRecipe(int index) {
         root.applyCss();
         root.layout();
-        final var cells = root.lookupAll("." + UiTheme.CELL).stream().toList();
+        final var list = root.lookup("." + UiTheme.LIST);
+        if (list == null) {
+            throw new IllegalStateException("No crafting list is open");
+        }
+        final var cells = list.lookupAll("." + UiTheme.CELL).stream().toList();
         if (index < 0 || index >= cells.size()) {
             throw new IllegalStateException("The crafting list has " + cells.size() + " recipes, not " + (index + 1));
         }

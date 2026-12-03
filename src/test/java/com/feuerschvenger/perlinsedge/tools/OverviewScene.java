@@ -4,6 +4,8 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
 
+import static com.feuerschvenger.perlinsedge.tools.ShowcaseScenes.TOOL;
+
 /** A morning in the forest: the player with a pack of tools among trees, water and stone, and the hearts and hotbar. */
 final class OverviewScene implements ShowcaseScene {
 
@@ -28,6 +30,24 @@ final class OverviewScene implements ShowcaseScene {
     /** How many torches the player carries. */
     private static final int TORCHES = 4;
 
+    /** The column from the anchor the player walks to. */
+    private static final int WALK_X = 1;
+
+    /** The row from the anchor the player walks to. */
+    private static final int WALK_Y = 1;
+
+    /** The column from the anchor the rabbit is put at. */
+    private static final int RABBIT_X = 4;
+
+    /** The row from the anchor the rabbit is put at. */
+    private static final int RABBIT_Y = -3;
+
+    /** The column from the anchor the camera looks at. */
+    private static final int FOCUS_X = 0;
+
+    /** The row from the anchor the camera looks at. */
+    private static final int FOCUS_Y = 2;
+
     /** {@inheritDoc} */
     @Override
     public String file() {
@@ -49,11 +69,11 @@ final class OverviewScene implements ShowcaseScene {
     /** {@inheritDoc} */
     @Override
     public void stage(ShowcaseStage stage) {
-        stage.give(ItemType.AXE, 1).give(ItemType.PICKAXE, 1).give(ItemType.SWORD, 1)
+        stage.give(ItemType.AXE, TOOL).give(ItemType.PICKAXE, TOOL).give(ItemType.SWORD, TOOL)
                 .give(ItemType.TORCH, TORCHES).give(ItemType.WOOD_LOG, LOGS).give(ItemType.STONE, STONES)
                 .hold(ItemType.AXE)
-                .walkPlayerTo(1, 1)
-                .spawn(Species.RABBIT, 4, -3)
-                .focusOn(0, 2);
+                .walkPlayerTo(WALK_X, WALK_Y)
+                .spawn(Species.RABBIT, RABBIT_X, RABBIT_Y)
+                .focusOn(FOCUS_X, FOCUS_Y);
     }
 }
