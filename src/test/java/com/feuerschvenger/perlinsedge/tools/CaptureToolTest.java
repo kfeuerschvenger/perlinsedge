@@ -18,7 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** The command line of the capture tool, which must never overwrite the shipped images by accident, and its publishing of a set of images. */
+/**
+ * The command line of the capture tool, which must never overwrite the shipped images by accident, and its
+ * publishing of a set of images.
+ */
 class CaptureToolTest {
 
     /** Checks that with no flags it asks for nothing. */

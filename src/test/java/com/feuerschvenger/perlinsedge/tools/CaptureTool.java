@@ -194,7 +194,7 @@ public final class CaptureTool {
 
     /**
      * Writes the images of the menus: every one is rendered before the first is written, and the set is published
-     * together, so a failure never leaves a mix of old and new images.
+     * through {@link #publish(List)}, so a render or write failure leaves the old images in place.
      *
      * @param root the repository root, which must hold the {@code pom.xml}
      * @throws IOException when an image cannot be written
@@ -214,7 +214,7 @@ public final class CaptureTool {
 
     /**
      * Writes the images of the showcase: every scene is drawn before the first image is written, and the set is
-     * published together, so a failure never leaves a mix of old and new images.
+     * published through {@link #publish(List)}, so a render or write failure leaves the old images in place.
      *
      * @param root the repository root, which must hold the {@code pom.xml}
      * @throws IOException when an image cannot be written
