@@ -22,7 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -309,5 +311,70 @@ class ShowcaseStageTest {
         assertEquals(21, state.getMouseOverTile()[1]);
         assertEquals(BuildingType.WORKBENCH, stage.selectedBuilding());
         assertTrue(ghost.colour().g() > ghost.colour().r(), "green: the piece can be placed and is paid for");
+    }
+
+    /** A resource is grown on a tile the way the generator puts one there, with the health of its kind. */
+    @Test
+    void aPlantedResourceStandsOnTheTileWithTheHealthOfItsKind() {
+        stage.plant(ResourceType.TREE, 2, -1).plant(ResourceType.TREE, 3, -1);
+
+        final var first = state.getCurrentMap().getTile(22, 19).getWorldResource();
+        final var second = state.getCurrentMap().getTile(23, 19).getWorldResource();
+        assertEquals(ResourceType.TREE, first.getType());
+        assertTrue(first.getHealth() > 0);
+        assertNotEquals(first.getVisualSeed(), second.getVisualSeed(), "neighbours look different");
+    }
+
+    /** The structure of a preview is placed and paid for out of the pack of the player, and the preview goes. */
+    @Test
+    void thePreviewedStructureIsPlacedAndPaidForOutOfThePackAndThePreviewGoes() {
+        stage.give(ItemType.HAMMER, 1).give(ItemType.WOOD_PLANK, 4).hold(ItemType.HAMMER);
+        stage.previewBuilding(BuildingType.WORKBENCH, 3, 1, 0);
+        final var planks = state.getPlayer().getItemCount(new Item(ItemType.WOOD_PLANK, 1));
+
+        stage.placePreviewed();
+
+        assertEquals(BuildingType.WORKBENCH, state.getCurrentMap().getTile(23, 21).getBuilding().getType());
+        assertTrue(state.getPlayer().getItemCount(new Item(ItemType.WOOD_PLANK, 1)) < planks);
+        assertTrue(stage.ghost().isEmpty());
+        assertNull(stage.selectedBuilding());
+    }
+
+    /** With nothing previewed there is nothing to place. */
+    @Test
+    void withNothingPreviewedThereIsNothingToPlace() {
+        assertThrows(IllegalStateException.class, stage::placePreviewed);
+    }
+
+    /** A previewed structure the pack cannot pay for is refused, and the preview and the mode are cleared anyway. */
+    @Test
+    void aPreviewedStructureThePackCannotPayForIsRefusedAndTheModeIsCleared() {
+        stage.give(ItemType.HAMMER, 1);
+        stage.previewBuilding(BuildingType.WORKBENCH, 3, 1, 0);
+
+        assertThrows(IllegalStateException.class, stage::placePreviewed);
+
+        assertTrue(stage.ghost().isEmpty());
+        assertNull(stage.selectedBuilding());
+        assertNull(state.getCurrentMap().getTile(23, 21).getBuilding());
+    }
+
+    /** The preview can be taken away without placing anything. */
+    @Test
+    void thePreviewCanBeTakenAwayWithoutPlacingAnything() {
+        stage.give(ItemType.HAMMER, 1).previewBuilding(BuildingType.WORKBENCH, 3, 1, 0);
+
+        stage.clearPreview();
+
+        assertTrue(stage.ghost().isEmpty());
+    }
+
+    /** The managers the stage places things with are the ones a running game drives. */
+    @Test
+    void theManagersOfTheStageAreTheOnesARunningGameDrives() {
+        assertNotNull(stage.buildings());
+        assertNotNull(stage.combat());
+        assertNotNull(stage.containers());
+        assertSame(stage.buildings(), stage.buildings());
     }
 }

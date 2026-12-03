@@ -56,7 +56,7 @@ final class ShowcaseCapture {
      * Runs an action with a map type configured, as the renderer and the panels pick the biome art from it, and puts
      * the configured map type back afterwards, also when the action fails.
      */
-    private static <T> T underMapType(MapType type, Supplier<T> action) {
+    static <T> T underMapType(MapType type, Supplier<T> action) {
         final var world = AppConfig.getInstance().world();
         final var previousType = world.getCurrentMapType();
         world.setCurrentMapType(type);

@@ -37,8 +37,11 @@ import java.util.stream.Stream;
  * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
  * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. With neither it prints the usage and
- * writes nothing, so the shipped images are only replaced on request. An unknown or repeated flag, or {@code --menu} or
- * {@code --showcase} together with any other flag, is an error. Arguments, all optional:
+ * writes nothing, so the shipped images are only replaced on request. With {@code --hero} it plays the animated hero of
+ * the showcase tick by tick, with the real game stepped by a fixed amount of time, and writes
+ * {@code docs/images/showcase/hero.gif} and {@code hero.mp4} through ffmpeg, which is found at {@code --ffmpeg=<path>}
+ * or the {@code FFMPEG} environment variable. An unknown or repeated flag, or {@code --menu}, {@code --showcase} or
+ * {@code --hero} together with any flag it does not take, is an error. Arguments, all optional:
  * {@code --types=DESERT,ISLANDS} (default every type), {@code --seeds=1,2,3} (default 1),
  * {@code --width=1024}, {@code --height=768}, {@code --zoom=1.0}, {@code --hour=10.0} (the time of day on the 24 hour
  * clock), {@code --downscale=1} (how many rendered pixels make one written pixel) and
@@ -53,7 +56,7 @@ public final class CaptureTool {
     private static final Path RESOURCES = Path.of("src", "main", "resources", "assets", "gui", "captures");
 
     /** The folder the images of the showcase are written to, which the public documentation shows. */
-    private static final Path SHOWCASE = Path.of("docs", "images", "showcase");
+    static final Path SHOWCASE = Path.of("docs", "images", "showcase");
 
     /** The folder every capture is copied to for review. */
     private static final Path REVIEW = Path.of("docs", "private", "assets-raw", "captures");
@@ -78,11 +81,12 @@ public final class CaptureTool {
 
     /** The flags that carry a value, written {@code --name=value}. */
     private static final Set<String> VALUE_FLAGS = Set.of("types", "seeds", "width", "height", "zoom", "hour",
-            "downscale", "out");
+            "downscale", "out", "ffmpeg");
 
     /** What the tool prints when it is asked for nothing. */
     private static final String USAGE = "Nothing to capture. Use --menu to regenerate the images of the menus, "
-            + "--showcase to regenerate the images of the showcase, or "
+            + "--showcase to regenerate the images of the showcase, --hero to regenerate the animation of the "
+            + "showcase (with --ffmpeg=<path> unless the FFMPEG environment variable names ffmpeg), or "
             + "--types=A,B and/or --seeds=1,2 for single captures. Optional: --width, --height, --zoom, --hour, "
             + "--downscale, --out.";
 
@@ -122,6 +126,14 @@ public final class CaptureTool {
                 writeShowcase(ROOT);
             }
         },
+        /** The animation of the showcase, which ffmpeg encodes. */
+        HERO("hero", "ffmpeg") {
+            /** {@inheritDoc} */
+            @Override
+            void write(String[] args) throws IOException {
+                HeroCapture.write(ROOT, new Flags(args).value("ffmpeg"), System.getenv());
+            }
+        },
         /** One image for each type and seed. */
         CUSTOM(null) {
             /** {@inheritDoc} */
@@ -131,12 +143,21 @@ public final class CaptureTool {
             }
         };
 
-        /** The name of the flag that asks for this selection alone, or null when no flag of its own does. */
+        /** The name of the flag that asks for this selection, or null when no flag of its own does. */
         private final String flag;
 
-        /** Creates a selection. */
+        /** The names of the flags that may come with the flag of the selection and no others. */
+        private final Set<String> companions;
+
+        /** Creates a selection that asks for nothing of its own and takes no companion flag. */
         Selection(String flag) {
+            this(flag, new String[0]);
+        }
+
+        /** Creates a selection that takes the companion flags it names, and no others. */
+        Selection(String flag, String... companions) {
             this.flag = flag;
+            this.companions = Set.of(companions);
         }
 
         /**
@@ -250,8 +271,9 @@ public final class CaptureTool {
      *
      * @param args the flags of the command line
      * @return what the command line asks the tool to write
-     * @throws IllegalArgumentException when a flag is unknown or repeated, or {@code --menu} or {@code --showcase}
-     *                                  comes with any other flag
+     * @throws IllegalArgumentException when a flag is unknown or repeated, {@code --menu}, {@code --showcase} or
+     *                                  {@code --hero} comes with any flag it does not take, or {@code --ffmpeg} comes
+     *                                  without {@code --hero}
      */
     static Selection select(String[] args) {
         final var seen = new HashSet<String>();
@@ -264,14 +286,25 @@ public final class CaptureTool {
         }
         for (var selection : EXCLUSIVE) {
             if (seen.contains(selection.flag)) {
-                if (seen.size() > 1) {
+                final var others = new HashSet<>(seen);
+                others.remove(selection.flag);
+                if (!selection.companions.containsAll(others)) {
                     throw new IllegalArgumentException(DASHES + selection.flag
-                            + " cannot be combined with any other flag");
+                            + " cannot be combined with any other flag" + takenBy(selection));
                 }
                 return selection;
             }
         }
+        if (seen.contains("ffmpeg")) {
+            throw new IllegalArgumentException(DASHES + "ffmpeg only goes with " + DASHES + "hero");
+        }
         return seen.contains("types") || seen.contains("seeds") ? Selection.CUSTOM : Selection.NONE;
+    }
+
+    /** Names the flags a selection takes along with its own, for the message of a refusal. */
+    private static String takenBy(Selection selection) {
+        return selection.companions.isEmpty() ? "" : " but " + String.join(", ", selection.companions.stream()
+                .map(name -> DASHES + name).sorted().toList());
     }
 
     /** Gives the name of a flag without its dashes, or nothing when the argument is not a known flag. */
@@ -330,7 +363,7 @@ public final class CaptureTool {
     }
 
     /** Moves a written file over its target in one step when the file system can, and by replacing it otherwise. */
-    private static void move(Path from, Path to) throws IOException {
+    static void move(Path from, Path to) throws IOException {
         try {
             Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException _) {

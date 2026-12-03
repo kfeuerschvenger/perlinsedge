@@ -1,5 +1,6 @@
 package com.feuerschvenger.perlinsedge.tools;
 
+import com.feuerschvenger.perlinsedge.app.managers.PlayerManager;
 import com.feuerschvenger.perlinsedge.config.AppConfig;
 import com.feuerschvenger.perlinsedge.domain.crafting.CraftingStation;
 import com.feuerschvenger.perlinsedge.domain.utils.GameMode;
@@ -88,6 +89,9 @@ final class ShowcaseScreen {
 
     /** The inventory and the crafting list. */
     private final InventoryPanel inventory;
+
+    /** Whether a frame of a running game has been drawn, after which the caches of the renderer are warm. */
+    private boolean drawn;
 
     /**
      * Builds the screen of a stage, laid out for the size of the capture.
@@ -198,18 +202,55 @@ final class ShowcaseScreen {
         palette.showPalette();
     }
 
+    /** Shows the palette of the structures while the game is in building mode, and hides it otherwise. */
+    void syncBuildingPalette() {
+        if (stage.state().getCurrentGameMode() == GameMode.BUILDING_MODE) {
+            palette.showPalette();
+        } else {
+            palette.hidePalette();
+        }
+    }
+
     /**
-     * Draws a frame of the screen and takes the image of it.
+     * Builds the manager of the player on the panels of this screen, which it keeps up to date as the game does.
+     *
+     * @return the manager
+     */
+    PlayerManager playerManager() {
+        return new PlayerManager(stage.state(), healthBar, inventory);
+    }
+
+    /**
+     * Draws a frame of the screen and takes the image of it, with the camera on the tile of the stage.
      *
      * @return the image of the screen, as large as the capture and opaque
      */
     WritableImage render() {
+        return draw(stage.focus().x(), stage.focus().y(), WARM_UP_FRAMES);
+    }
+
+    /**
+     * Draws the next frame of a running game and takes the image of it. The first frame is drawn the way
+     * {@link #render()} draws one, so the caches of the renderer are warm, and every later one is drawn once.
+     *
+     * @param focusX the column the camera is centred on, which may lie between two tiles
+     * @param focusY the row the camera is centred on, which may lie between two tiles
+     * @return the image of the screen, as large as the capture and opaque
+     */
+    WritableImage nextFrame(double focusX, double focusY) {
+        final var passes = drawn ? 1 : WARM_UP_FRAMES;
+        drawn = true;
+        return draw(focusX, focusY, passes);
+    }
+
+    /** Draws the screen with the camera on a point of the map, as many times as asked, and takes its image. */
+    private WritableImage draw(double focusX, double focusY, int passes) {
         final var state = stage.state();
         final var player = state.getPlayer();
-        camera.centerOnTile(stage.focus().x(), stage.focus().y(), canvas);
+        camera.centerOnTile(focusX, focusY, canvas);
         stage.ghost().ifPresentOrElse(ghost -> renderer.setBuildingPreview(ghost.tileX(), ghost.tileY(),
                 ghost.type(), ghost.rotation(), ghost.colour()), renderer::clearBuildingPreview);
-        for (var frame = 0; frame < WARM_UP_FRAMES; frame++) {
+        for (var frame = 0; frame < passes; frame++) {
             renderer.render(FRAME_ALPHA, FRAME_SECONDS);
         }
         healthBar.updateHealth(player.getHealth(), player.getMaxHealth());

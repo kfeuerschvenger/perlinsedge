@@ -74,7 +74,7 @@ class CaptureToolTest {
     @Test
     void theMenuFlagRefusesEveryOtherFlagInsteadOfIgnoringIt() {
         for (var other : new String[]{"--out=x", "--width=512", "--height=512", "--zoom=2", "--hour=9",
-                "--downscale=2", "--types=DESERT", "--seeds=3"}) {
+                "--downscale=2", "--types=DESERT", "--seeds=3", "--hero", "--ffmpeg=x"}) {
             assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"--menu", other}),
                     other);
             assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{other, "--menu"}),
@@ -86,7 +86,7 @@ class CaptureToolTest {
     @Test
     void theShowcaseFlagRefusesEveryOtherFlagInsteadOfIgnoringIt() {
         for (var other : new String[]{"--menu", "--out=x", "--width=512", "--height=512", "--zoom=2", "--hour=9",
-                "--downscale=2", "--types=DESERT", "--seeds=3"}) {
+                "--downscale=2", "--types=DESERT", "--seeds=3", "--hero", "--ffmpeg=x"}) {
             assertThrows(IllegalArgumentException.class,
                     () -> CaptureTool.select(new String[]{"--showcase", other}), other);
             assertThrows(IllegalArgumentException.class,
@@ -101,6 +101,47 @@ class CaptureToolTest {
         assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"showcase"}));
         assertThrows(IllegalArgumentException.class,
                 () -> CaptureTool.select(new String[]{"--showcase", "--showcase"}));
+    }
+
+    /** Checks that the hero flag asks for the animation of the showcase, with or without the path of ffmpeg. */
+    @Test
+    void theHeroFlagAsksForTheAnimationOfTheShowcase() {
+        assertEquals(CaptureTool.Selection.HERO, CaptureTool.select(new String[]{"--hero"}));
+        assertEquals(CaptureTool.Selection.HERO, CaptureTool.select(new String[]{"--hero", "--ffmpeg=tools/ffmpeg"}));
+        assertEquals(CaptureTool.Selection.HERO, CaptureTool.select(new String[]{"--ffmpeg=tools/ffmpeg", "--hero"}));
+    }
+
+    /** Checks that the hero flag refuses every flag but the path of ffmpeg instead of ignoring it. */
+    @Test
+    void theHeroFlagRefusesEveryOtherFlagInsteadOfIgnoringIt() {
+        for (var other : new String[]{"--menu", "--showcase", "--out=x", "--width=512", "--height=512", "--zoom=2",
+                "--hour=9", "--downscale=2", "--types=DESERT", "--seeds=3"}) {
+            assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"--hero", other}),
+                    other);
+            assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{other, "--hero"}),
+                    other);
+        }
+    }
+
+    /** Checks that the hero flag takes no value and cannot be repeated, and that its companion cannot be either. */
+    @Test
+    void theHeroFlagTakesNoValueAndNeitherItNorItsCompanionCanBeRepeated() {
+        assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"--hero=true"}));
+        assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"hero"}));
+        assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(new String[]{"--hero", "--hero"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> CaptureTool.select(new String[]{"--hero", "--ffmpeg=a", "--ffmpeg=b"}));
+    }
+
+    /** Checks that the path of ffmpeg is refused with every selection but the hero, and on its own. */
+    @Test
+    void thePathOfFfmpegIsRefusedWithoutTheHeroFlag() {
+        for (var selection : new String[][]{{"--menu"}, {"--showcase"}, {"--types=DESERT"}, {"--width=512"}, {}}) {
+            final var args = Stream.concat(Stream.of(selection), Stream.of("--ffmpeg=tools/ffmpeg"))
+                    .toArray(String[]::new);
+
+            assertThrows(IllegalArgumentException.class, () -> CaptureTool.select(args), String.join(" ", args));
+        }
     }
 
     /** Checks that a repeated flag is rejected. */
