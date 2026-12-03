@@ -4,6 +4,15 @@ package com.feuerschvenger.perlinsedge.domain.combat;
 public interface ProjectileSink {
 
     /**
+     * Gives a sink that takes no shot, for a world where nothing can be fired, such as a test of something else.
+     *
+     * @return a sink that refuses every shot
+     */
+    static ProjectileSink none() {
+        return projectile -> false;
+    }
+
+    /**
      * Puts a shot into flight.
      *
      * @param projectile the shot

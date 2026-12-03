@@ -1,11 +1,14 @@
 package com.feuerschvenger.perlinsedge.domain.entities.items;
 
+import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
+import com.feuerschvenger.perlinsedge.domain.combat.RecoverableAmmo;
 import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ToolStatsTest {
@@ -128,6 +131,59 @@ class ToolStatsTest {
             assertEquals(ToolStats.resourceCooldownMs(null, type), ToolStats.resourceCooldownMs(ItemType.HAMMER, type));
         }
         assertEquals(ToolStats.combatDamage(null), ToolStats.combatDamage(ItemType.HAMMER), 1e-9);
+    }
+
+    @Test
+    void theBowShootsArrowsForFourteenDamageEverySeventyMillisecondsOverNineTiles() {
+        final RangedWeapon bow = ToolStats.rangedWeapon(ItemType.BOW).orElseThrow();
+
+        assertEquals(14.0, bow.damage(), 1e-9);
+        assertEquals(0.7, bow.cooldownSeconds(), 1e-9);
+        assertEquals(9.0, bow.rangeTiles(), 1e-9);
+        assertEquals(ItemType.ARROW, bow.ammo());
+        assertTrue(bow.damage() > ToolStats.HAND_COMBAT_DAMAGE);
+        assertTrue(bow.damage() < ToolStats.combatDamage(ItemType.SWORD));
+    }
+
+    @Test
+    void aBowSwungInMeleeHitsLikeAHandAndSuitsNoResource() {
+        assertEquals(ToolStats.HAND_COMBAT_DAMAGE, ToolStats.combatDamage(ItemType.BOW), 1e-9);
+        for (ResourceType type : ResourceType.values()) {
+            assertFalse(ToolStats.isRightTool(ItemType.BOW, type), type.name());
+        }
+    }
+
+    @Test
+    void everyOtherItemAndABareHandStrikeInMeleeOnly() {
+        assertTrue(ToolStats.rangedWeapon(null).isEmpty());
+        for (ItemType type : ItemType.values()) {
+            assertEquals(type == ItemType.BOW, ToolStats.rangedWeapon(type).isPresent(), type.name());
+        }
+    }
+
+    @Test
+    void theShotsOfTheBowCanBePickedUpAgainAndFlyAtThePlayerArrowSpeed() {
+        final var shot = ToolStats.rangedWeapon(ItemType.BOW).orElseThrow().projectile();
+
+        assertEquals(14.0, shot.damage(), 1e-9);
+        assertEquals(9.0, shot.range(), 1e-9);
+        assertEquals(ProjectileProfile.PLAYER_ARROW_SPEED, shot.speed(), 1e-9);
+        assertEquals(new RecoverableAmmo(ItemType.ARROW), shot.recovery());
+    }
+
+    @Test
+    void aRangedWeaponNeedsAPositiveCooldownAndRangeAndNoNegativeDamage() {
+        assertThrows(IllegalArgumentException.class, () -> new RangedWeapon(1, 0, 1, ItemType.ARROW));
+        assertThrows(IllegalArgumentException.class, () -> new RangedWeapon(1, 1, 0, ItemType.ARROW));
+        assertThrows(IllegalArgumentException.class, () -> new RangedWeapon(-1, 1, 1, ItemType.ARROW));
+    }
+
+    @Test
+    void theBowAndTheArrowAreStackedOneAndSixtyFour() {
+        assertEquals(1, ItemType.BOW.getMaxStackSize());
+        assertEquals(64, ItemType.ARROW.getMaxStackSize());
+        assertEquals("Bow", ItemType.BOW.getDisplayName());
+        assertEquals("Arrow", ItemType.ARROW.getDisplayName());
     }
 
     @Test

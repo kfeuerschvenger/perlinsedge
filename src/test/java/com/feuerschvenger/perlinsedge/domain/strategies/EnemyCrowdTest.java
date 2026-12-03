@@ -143,7 +143,7 @@ class EnemyCrowdTest {
     private static Scene openScene(boolean slimes, int count, int radius) {
         final Scene scene = new Scene(openGround(), OPEN_SIZE / 2, OPEN_SIZE / 2);
         for (int[] tile : ring(count, radius)) {
-            scene.add(slimes ? new Slime(tile[0], tile[1]) : new Skeleton(tile[0], tile[1]));
+            scene.add(slimes ? new Slime(tile[0], tile[1]) : ChasingSkeleton.at(tile[0], tile[1]));
         }
         return scene;
     }
@@ -152,7 +152,7 @@ class EnemyCrowdTest {
         final Scene scene = new Scene(corridor(), 30, CORRIDOR_ROW);
         for (int i = 0; i < count; i++) {
             final int x = 29 - i;
-            scene.add(slimes ? new Slime(x, CORRIDOR_ROW) : new Skeleton(x, CORRIDOR_ROW));
+            scene.add(slimes ? new Slime(x, CORRIDOR_ROW) : ChasingSkeleton.at(x, CORRIDOR_ROW));
         }
         return scene;
     }
@@ -198,8 +198,8 @@ class EnemyCrowdTest {
     @Test
     void twoSkeletonsChasingThePlayerInTheOpenNeverShareATile() {
         final Scene scene = new Scene(openGround(), 20, 20);
-        scene.add(new Skeleton(15, 20));
-        scene.add(new Skeleton(15, 21));
+        scene.add(ChasingSkeleton.at(15, 20));
+        scene.add(ChasingSkeleton.at(15, 21));
 
         scene.run(15);
 
@@ -230,7 +230,7 @@ class EnemyCrowdTest {
         final List<int[]> tiles = ring(12, 7);
         for (int i = 0; i < tiles.size(); i++) {
             scene.add(i % 2 == 0 ? new Slime(tiles.get(i)[0], tiles.get(i)[1])
-                    : new Skeleton(tiles.get(i)[0], tiles.get(i)[1]));
+                    : ChasingSkeleton.at(tiles.get(i)[0], tiles.get(i)[1]));
         }
 
         scene.run(30);
@@ -329,7 +329,7 @@ class EnemyCrowdTest {
                     if (Math.max(Math.abs(dx), Math.abs(dy)) == distance) {
                         final int x = OPEN_SIZE / 2 + dx;
                         final int y = OPEN_SIZE / 2 + dy;
-                        scene.add(slimes ? new Slime(x, y) : new Skeleton(x, y));
+                        scene.add(slimes ? new Slime(x, y) : ChasingSkeleton.at(x, y));
                         count++;
                     }
                 }

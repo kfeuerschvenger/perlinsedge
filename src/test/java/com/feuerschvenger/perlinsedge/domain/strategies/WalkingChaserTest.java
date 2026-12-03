@@ -52,7 +52,7 @@ class WalkingChaserTest {
     @Test
     void aTileBlockedUnderAStepInProgressSendsTheEnemyBackAndTheChaseResumes() {
         TileMap map = grass(30, 20);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(13, 5);
         run(skeleton, map, player, 0.1);
         assertTrue(skeleton.getPosX() > 5.0 && skeleton.getPosX() < 6.0, "precondition: between two tiles");
@@ -79,7 +79,7 @@ class WalkingChaserTest {
     @Test
     void aTileBlockedAheadOfAnEnemyOnATileCentreSendsItAroundIt() {
         TileMap map = grass(30, 20);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(13, 5);
         map.getTile(6, 5).setWorldResource(new Resource(ResourceType.STONE, 1));
 
@@ -91,7 +91,7 @@ class WalkingChaserTest {
     @Test
     void anEnemyNeverEntersTheTileThePlayerIsSteppingTo() {
         TileMap map = grass(30, 20);
-        Skeleton skeleton = new Skeleton(8, 10);
+        Skeleton skeleton = ChasingSkeleton.at(8, 10);
         Player player = new Player(10, 10);
         assertTrue(player.walkAlong(List.of(new PathNode(9, 10))), "precondition: the player steps toward the enemy");
 
@@ -105,7 +105,7 @@ class WalkingChaserTest {
     @Test
     void aPlayerChangingTileSoonAfterASearchDoesNotStartAnotherOneBeforeTheSpacingHasPassed() {
         TileMap map = grass(40, 30);
-        Skeleton skeleton = new Skeleton(10, 10);
+        Skeleton skeleton = ChasingSkeleton.at(10, 10);
         Player player = new Player(20, 10);
         run(skeleton, map, player, 0.2);
 
@@ -120,7 +120,7 @@ class WalkingChaserTest {
     @Test
     void aPlayerThatMovesMidChaseIsFollowedWithoutWaitingForTheOldPathToEnd() {
         TileMap map = grass(40, 30);
-        Skeleton skeleton = new Skeleton(10, 10);
+        Skeleton skeleton = ChasingSkeleton.at(10, 10);
         Player player = new Player(10, 3);
         run(skeleton, map, player, 0.4);
 
@@ -135,7 +135,7 @@ class WalkingChaserTest {
     private static final class Corridor {
         final TileMap map = grass(30, 1);
         final CreatureOccupancy occupancy = new CreatureOccupancy();
-        final Skeleton skeleton = new Skeleton(5, 0);
+        final Skeleton skeleton = ChasingSkeleton.at(5, 0);
         final Slime blocker = new Slime(6, 0);
         final Player player = new Player(13, 0);
         final SkeletonMovementStrategy movement = (SkeletonMovementStrategy) skeleton.getMovementStrategy();

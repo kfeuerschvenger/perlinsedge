@@ -113,6 +113,23 @@ final class WalkingChaser {
         follow(creature, deltaTime, map, player);
     }
 
+    /**
+     * Stands the enemy still for this update without ending the chase: it finishes the step it is on, drops the rest
+     * of the path and walks no further, so it can walk again later by an ordinary update. Time stands still for the
+     * chase too, so the lose time does not run while the enemy holds its ground.
+     *
+     * @param creature  the creature to hold
+     * @param deltaTime seconds since the previous update
+     * @param map       the map to walk
+     * @param player    the player being chased
+     * @param occupancy which creature holds which tile
+     */
+    void hold(Creature creature, double deltaTime, TileMap map, Player player, CreatureOccupancy occupancy) {
+        this.occupancy = occupancy;
+        finishCurrentStepOnly(creature);
+        follow(creature, deltaTime, map, player);
+    }
+
     /** Starts a chase that holds for the lose time whatever the distance, see {@link ChaseLeash#alert()}. */
     void alert() {
         leash.alert();

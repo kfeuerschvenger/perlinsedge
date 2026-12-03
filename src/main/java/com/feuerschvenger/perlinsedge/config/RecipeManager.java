@@ -31,12 +31,15 @@ public class RecipeManager {
     private static final int HAMMER_STONE_COST = 2;
     private static final int FLINT_STONE_COST = 2;
     private static final int POTION_FIBER_COST = 2;
+    private static final int BOW_STICK_COST = 3;
+    private static final int BOW_FIBER_COST = 4;
 
     // Items produced per craft
     private static final int TORCH_OUTPUT = 4;
     private static final int WOOD_PLANK_OUTPUT = 4;
     private static final int STONE_BRICK_OUTPUT = 4;
     private static final int STICK_OUTPUT = 4;
+    private static final int ARROW_OUTPUT = 4;
 
     // Ingredient counts of the building recipes
     private static final int BRIDGE_PLANK_COST = 10;
@@ -164,6 +167,17 @@ public class RecipeManager {
                 new CraftingIngredient(ItemType.STONE, SWORD_STONE_COST),
                 new CraftingIngredient(ItemType.STICK, 1))
         );
+
+        // The bow and its ammunition: a stick and a flint make four arrows, with no feather in the game
+        itemRecipes.add(createToolRecipe(CraftingStation.WORKBENCH, ItemType.BOW,
+                new CraftingIngredient(ItemType.STICK, BOW_STICK_COST),
+                new CraftingIngredient(ItemType.FIBER, BOW_FIBER_COST))
+        );
+
+        itemRecipes.add(createMaterialRecipe(CraftingStation.WORKBENCH, ItemType.ARROW,
+                ARROW_OUTPUT,
+                new CraftingIngredient(ItemType.STICK, 1),
+                new CraftingIngredient(ItemType.FLINT, 1)));
 
         itemRecipes.add(createMaterialRecipe(CraftingStation.WORKBENCH, ItemType.STONE_BRICK,
                 STONE_BRICK_OUTPUT,

@@ -102,8 +102,8 @@ class GameStateTransitionsTest {
         assertEquals(CraftingStation.WORKBENCH, state.getCraftingStation());
         assertTrue(titles().contains("WORKBENCH"), titles().toString());
         assertFalse(titles().contains("PLAYER INVENTORY"), titles().toString());
-        assertEquals(List.of("STONE AXE", "STONE PICKAXE", "STONE SWORD", "STONE BRICK", "POTION HEALTH"),
-                craftingList());
+        assertEquals(List.of("STONE AXE", "STONE PICKAXE", "STONE SWORD", "BOW", "ARROW", "STONE BRICK",
+                "POTION HEALTH"), craftingList());
     }
 
     @Test

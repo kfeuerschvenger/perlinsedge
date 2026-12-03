@@ -35,6 +35,7 @@ public final class LootManager {
     private static final int SLIME_BALL_MAX = 3;
     private static final int SKELETON_BONE_MIN = 2;
     private static final int SKELETON_BONE_MAX = 4;
+    private static final int SKELETON_ARROW_MAX = 3;
     private static final int MIMIC_CRYSTALS_MIN = 3;
     private static final int MIMIC_CRYSTALS_MAX = 10;
     private static final int MIMIC_POTION_MAX = 3;
@@ -143,7 +144,8 @@ public final class LootManager {
 
         // Skeleton loot
         creatureLootTables.put(Species.SKELETON, Arrays.asList(
-                new LootEntry(ItemType.BONE, SKELETON_BONE_MIN, SKELETON_BONE_MAX)
+                new LootEntry(ItemType.BONE, SKELETON_BONE_MIN, SKELETON_BONE_MAX),
+                new LootEntry(ItemType.ARROW, 0, SKELETON_ARROW_MAX)
         ));
 
         // Mimic loot

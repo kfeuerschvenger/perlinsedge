@@ -58,9 +58,30 @@ class RecipeManagerTest {
     }
 
     @Test
-    void theWorkbenchCraftsTheStoneToolsBricksAndPotions() {
-        assertEquals(List.of(ItemType.AXE, ItemType.PICKAXE, ItemType.SWORD, ItemType.STONE_BRICK,
-                ItemType.POTION_HEALTH), outputsAt(CraftingStation.WORKBENCH));
+    void theWorkbenchCraftsTheStoneToolsTheBowAndArrowsBricksAndPotions() {
+        assertEquals(List.of(ItemType.AXE, ItemType.PICKAXE, ItemType.SWORD, ItemType.BOW, ItemType.ARROW,
+                ItemType.STONE_BRICK, ItemType.POTION_HEALTH), outputsAt(CraftingStation.WORKBENCH));
+    }
+
+    @Test
+    void theBowIsMadeFromThreeSticksAndFourFiberAtTheWorkbenchOnly() {
+        assertEquals(List.of(new CraftingIngredient(ItemType.STICK, 3), new CraftingIngredient(ItemType.FIBER, 4)),
+                ingredientsOf(ItemType.BOW));
+        assertFalse(outputsAt(CraftingStation.INVENTORY).contains(ItemType.BOW));
+        assertFalse(outputsAt(CraftingStation.ANVIL).contains(ItemType.BOW));
+    }
+
+    @Test
+    void aStickAndAFlintMakeFourArrowsAtTheWorkbenchOnly() {
+        final Recipe arrows = new RecipeManager().getAllItemRecipes().stream()
+                .filter(recipe -> recipe.getOutputItemType() == ItemType.ARROW)
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(4, arrows.getOutputQuantity());
+        assertEquals(List.of(new CraftingIngredient(ItemType.STICK, 1), new CraftingIngredient(ItemType.FLINT, 1)),
+                arrows.getIngredients());
+        assertFalse(outputsAt(CraftingStation.INVENTORY).contains(ItemType.ARROW));
     }
 
     @Test

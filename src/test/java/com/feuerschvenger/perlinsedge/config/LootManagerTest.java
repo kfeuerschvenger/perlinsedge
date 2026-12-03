@@ -76,19 +76,31 @@ class LootManagerTest {
     }
 
     @RepeatedTest(50)
-    void skeletonsDropBonesAndNothingElse() {
+    void skeletonsDropBonesAndUpToThreeArrows() {
         Map<ItemType, Integer> drops = byType(creatureLoot(Species.SKELETON));
 
-        assertEquals(Set.of(ItemType.BONE), drops.keySet());
+        assertTrue(Set.of(ItemType.BONE, ItemType.ARROW).containsAll(drops.keySet()), drops.keySet().toString());
         assertTrue(drops.get(ItemType.BONE) >= 2 && drops.get(ItemType.BONE) <= 4);
+        assertTrue(drops.getOrDefault(ItemType.ARROW, 0) <= 3);
+    }
+
+    @Test
+    void skeletonsDropAnyNumberOfArrowsFromNoneToThree() {
+        Set<Integer> seen = new java.util.HashSet<>();
+        for (long seed = 0; seed < 400; seed++) {
+            seen.add(byType(loot.generateLootForCreature(Species.SKELETON, new java.util.Random(seed)))
+                    .getOrDefault(ItemType.ARROW, 0));
+        }
+
+        assertEquals(Set.of(0, 1, 2, 3), seen);
     }
 
     @Test
     void theItemsOfTheCutFeaturesDoNotExist() {
         Set<String> names = java.util.Arrays.stream(ItemType.values()).map(Enum::name).collect(Collectors.toSet());
 
-        assertTrue(names.stream().noneMatch(name -> name.equals("SHOVEL") || name.equals("BOW") || name.equals("ARROW")),
-                "digging, player archery and arrows are not part of the game yet: " + names);
+        assertTrue(names.stream().noneMatch(name -> name.equals("SHOVEL") || name.equals("FEATHER")),
+                "digging and feathers are not part of the game: " + names);
     }
 
     @RepeatedTest(50)

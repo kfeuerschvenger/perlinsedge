@@ -173,7 +173,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonIgnoresAPlayerBeyondItsAggroRange() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(30, 30);
 
         for (int i = 0; i < 120; i++) {
@@ -187,7 +187,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonWalksTowardsANearbyPlayer() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(12, 5);
 
         for (int i = 0; i < 60 * 10; i++) {
@@ -202,7 +202,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonStopsOnADiagonalNeighbourAndNeverEntersThePlayersTile() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(9, 9);
 
         for (int i = 0; i < 60 * 10; i++) {
@@ -221,7 +221,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonStaysOffThePlayersTileWhileThePlayerKeepsMoving() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(10, 5);
 
         for (int i = 0; i < 60 * 12; i++) {
@@ -246,7 +246,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonFinishesItsStepOnATileCentreWhenThePlayerLeavesTheAggroRange() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(12, 5);
 
         for (int i = 0; i < 10; i++) {
@@ -265,7 +265,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonStrikesInMeleeOncePerCooldown() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(6, 5);
         double start = player.getHealth();
 
@@ -280,7 +280,7 @@ class EnemyBehaviourTest {
     @Test
     void skeletonCannotStrikeFromFarAway() {
         TileMap map = grass(40);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(9, 5);
         double start = player.getHealth();
 
@@ -293,7 +293,7 @@ class EnemyBehaviourTest {
     void skeletonSurvivesAnUnreachablePlayerWithoutFloodingTheMap() {
         TileMap map = grass(40);
         wallIn(map, 12, 5);
-        Skeleton skeleton = new Skeleton(5, 5);
+        Skeleton skeleton = ChasingSkeleton.at(5, 5);
         Player player = new Player(12, 5);
 
         for (int i = 0; i < 300; i++) {

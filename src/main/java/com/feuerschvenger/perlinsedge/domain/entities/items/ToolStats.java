@@ -4,6 +4,7 @@ import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The one table that says what the item held in hand does: how much damage it deals to each kind of resource, how
@@ -33,7 +34,8 @@ import java.util.Map;
  * </pre>
  * A hit with the right tool lands every {@value #TOOL_COOLDOWN_MS} ms and a hand swings every
  * {@value #HAND_COOLDOWN_MS} ms, so a bare hand takes about three times the hits at half the pace. Against enemies a
- * hand and a pickaxe deal {@value #HAND_COMBAT_DAMAGE}, the axe 12 and the sword twice as much as a hand. Only the
+ * hand and a pickaxe deal {@value #HAND_COMBAT_DAMAGE}, the axe 12 and the sword twice as much as a hand. The bow is
+ * the one weapon that shoots, see {@link #rangedWeapon(ItemType)}, and swung in melee it hits like a hand. Only the
  * item in the hotbar slot held in hand counts: a tool elsewhere in the hotbar or the inventory does nothing.
  */
 public final class ToolStats {
@@ -67,7 +69,16 @@ public final class ToolStats {
     /** How many times a hand a sword hits harder on an enemy. */
     private static final double SWORD_COMBAT_DAMAGE_FACTOR = 2.0;
 
+    /** Damage of an arrow loosed from a bow, between a hand and the stone sword. */
+    public static final double BOW_DAMAGE = 14.0;
+    /** Seconds the player takes to draw the bow again. */
+    public static final double BOW_COOLDOWN_SECONDS = 0.7;
+    /** Tiles an arrow of the bow flies. */
+    public static final double BOW_RANGE_TILES = 9.0;
+
     private static final Map<ItemType, Profile> PROFILES = new EnumMap<>(ItemType.class);
+    /** The items that shoot, each with what its shots do. An item that is absent strikes in melee. */
+    private static final Map<ItemType, RangedWeapon> RANGED = new EnumMap<>(ItemType.class);
 
     static {
         PROFILES.put(ItemType.AXE, new Profile(Map.of(ResourceType.TREE, AXE_TREE_DAMAGE), AXE_COMBAT_DAMAGE));
@@ -78,6 +89,9 @@ public final class ToolStats {
         PROFILES.put(ItemType.SWORD, new Profile(Map.of(), HAND_COMBAT_DAMAGE * SWORD_COMBAT_DAMAGE_FACTOR));
         // The hammer builds, it does not harvest or fight: it suits no resource and hits like a hand
         PROFILES.put(ItemType.HAMMER, new Profile(Map.of(), HAND_COMBAT_DAMAGE));
+        // The bow shoots, and swung in melee it hits like a hand
+        PROFILES.put(ItemType.BOW, new Profile(Map.of(), HAND_COMBAT_DAMAGE));
+        RANGED.put(ItemType.BOW, new RangedWeapon(BOW_DAMAGE, BOW_COOLDOWN_SECONDS, BOW_RANGE_TILES, ItemType.ARROW));
     }
 
     /** Not instantiable: the class only holds the table. */
@@ -140,5 +154,16 @@ public final class ToolStats {
     public static double combatDamage(ItemType tool) {
         final var profile = profileOf(tool);
         return profile != null ? profile.combatDamage() * tierFactor(tool) : HAND_COMBAT_DAMAGE;
+    }
+
+    /**
+     * Gives what the item held in hand shoots, when it is a weapon that shoots. Such an item still hits like a hand
+     * when it is swung in melee, see {@link #combatDamage(ItemType)}.
+     *
+     * @param tool the item held in hand, null for a bare hand
+     * @return the ranged weapon, or empty for a hand and for every item that strikes in melee only
+     */
+    public static Optional<RangedWeapon> rangedWeapon(ItemType tool) {
+        return tool != null ? Optional.ofNullable(RANGED.get(tool)) : Optional.empty();
     }
 }

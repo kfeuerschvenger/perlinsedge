@@ -1,6 +1,10 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.TerrainGrid;
+import com.feuerschvenger.perlinsedge.domain.entities.enemies.Skeleton;
 import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
@@ -24,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Every hit or heal that lands starts one floating number, of the kind and the amount it reports. */
 class DamageNumbersWiringTest {
+
+    /** The damage of an arrow a skeleton shoots. */
+    private static final double ARROW_DAMAGE = 6.0;
 
     private GameStateManager state;
     private Player player;
@@ -54,7 +61,7 @@ class DamageNumbersWiringTest {
         Slime slime = new Slime(5, 5);
         state.getCreatures().add(slime);
 
-        new CombatManager(state).strikeEnemy(slime);
+        new CombatManager(state).strikeCreature(slime);
 
         DamageNumbers.Entry entry = only();
         assertEquals(DamageNumbers.Kind.CREATURE, entry.getKind());
@@ -89,7 +96,7 @@ class DamageNumbersWiringTest {
         slime.takeDamage(slime.getHealth() - 5);
         state.getCreatures().add(slime);
 
-        new CombatManager(state).strikeEnemy(slime);
+        new CombatManager(state).strikeCreature(slime);
 
         assertTrue(slime.isDead());
         assertEquals(5, only().getValue());
@@ -145,6 +152,29 @@ class DamageNumbersWiringTest {
         DamageNumbers.Entry entry = only();
         assertEquals(DamageNumbers.Kind.PLAYER, entry.getKind());
         assertEquals(17, entry.getValue());
+    }
+
+    @Test
+    void aMonsterArrowOnThePlayerShowsOneRedKindNumberThroughThePathOfAnyOtherHit() {
+        state.setCurrentMap(TerrainGrid.filled(12, 12, TileType.GRASS));
+        player.setPosition(8, 5);
+        final ProjectileManager shots = new ProjectileManager(state, new CombatManager(state));
+        shots.launch(Projectile.aimedAt(new Skeleton(2, 5), 8, 5,
+                ProjectileProfile.monsterArrow(ARROW_DAMAGE, 9.0)));
+        for (int tick = 0; tick < 120 && !state.getProjectiles().isEmpty(); tick++) {
+            shots.update(1.0 / 60.0);
+        }
+        PlayerManager manager = FxToolkitSupport.onFx(() -> new PlayerManager(state, new HealthBar(),
+                new InventoryPanel(state)));
+
+        FxToolkitSupport.onFx(() -> {
+            manager.updatePlayer(0.016);
+            return null;
+        });
+
+        DamageNumbers.Entry entry = only();
+        assertEquals(DamageNumbers.Kind.PLAYER, entry.getKind());
+        assertEquals((int) ARROW_DAMAGE, entry.getValue());
     }
 
     @Test

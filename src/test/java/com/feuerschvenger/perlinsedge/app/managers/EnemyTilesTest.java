@@ -93,7 +93,7 @@ class EnemyTilesTest {
         state.setCreatures(List.of(slime));
         slime.takeDamage(slime.getHealth() - 1);
 
-        assertEquals(CombatManager.Strike.HIT, combat.strikeEnemy(slime));
+        assertEquals(CombatManager.Strike.HIT, combat.strikeCreature(slime));
 
         assertTrue(slime.isDead());
         assertNull(state.getCreatureOccupancy().ownerOf(1, 5));
