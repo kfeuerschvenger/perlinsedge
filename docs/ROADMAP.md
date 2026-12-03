@@ -6,8 +6,9 @@ Ideas for the game that are not built yet, grouped by what they add to it. Where
 flowchart LR
     game[Perlin's Edge] --> survival[Survival and crafting]
     game --> world[World and atmosphere]
+    game --> saving[Saving and loading: high priority]
     survival --> digging[Digging and farming]
-    survival --> bow[Player bow and arrows]
+    survival --> bed[Bed and sleeping]
     survival --> fishing[Fishing]
     survival --> structures[Enemies and other sources damage structures]
     survival --> large[Large multi-tile buildings with interiors]
@@ -16,7 +17,6 @@ flowchart LR
     world --> seethrough[See-through mask around the player]
     world --> fog[Optional fog of war at game start]
     digging --> shovel[Shovel]
-    bow --> arrows[Arrows and archery combat]
     lighting --> placed[Short lived lights for arrows and spells]
     lighting --> shadows[Shadows from light sources]
     lighting --> palettes[Sky palette per biome]
@@ -26,9 +26,13 @@ flowchart LR
 
 A shovel to dig the ground and to prepare soil, with planting and harvesting crops on top of it. Digging is also the natural way to reshape the terrain and to place water or paths.
 
-## Player bow and arrows
+## Saving and loading
 
-A bow and arrows the player crafts and fires at range, with ammunition that is spent and can be picked up again. It needs a projectile that the combat code can resolve against enemies, which the skeletons' ranged attack can share.
+High priority. The world is lost when the game closes, so a game needs to be saved and loaded back. A save holds the map and its seed, the creatures, the buildings and the stations with the state of their processing, the inventory and the hotbar, the player, and the day. The Load Game button of the main menu and the one of the pause menu are already there but disabled. It needs a file format that can grow without breaking old saves, a way to rebuild every part of the world from it, and a place on disk for the save files.
+
+## Bed and sleeping
+
+A bed crafted from planks, leather and fiber, as an upgrade of the sleeping bag. Unlike the sleeping bag it does not break when the player respawns at it. Sleeping is allowed at night only and sends the clock to 06:00, and it is refused while a monster is near. It needs a bed piece that registers as the spawn point, a sleep action that skips the night without catching up the hours that were skipped, and a check for monsters in range.
 
 ## Damage to structures
 
