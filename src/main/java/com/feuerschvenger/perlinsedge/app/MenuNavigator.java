@@ -1,8 +1,10 @@
 package com.feuerschvenger.perlinsedge.app;
 
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.MenuCaptures;
 import com.feuerschvenger.perlinsedge.ui.view.MainMenuPanel;
 import com.feuerschvenger.perlinsedge.ui.view.MapSelectionPanel;
+import com.feuerschvenger.perlinsedge.ui.view.MenuBackdrop;
 import javafx.scene.layout.StackPane;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,6 +29,11 @@ final class MenuNavigator {
     private final Consumer<MapType> onMapSelected;
     private final Runnable onExit;
 
+    /** The captures the menus show, loaded once. */
+    private final MenuCaptures captures;
+
+    /** The rotating captures behind the main menu, created with the panel. */
+    private MenuBackdrop mainMenuBackdrop;
     private MainMenuPanel mainMenuPanel;
     private MapSelectionPanel mapSelectionPanel;
 
@@ -38,6 +45,19 @@ final class MenuNavigator {
      * @param onExit        called when the player asks to leave the application
      */
     MenuNavigator(StackPane rootPane, Consumer<MapType> onMapSelected, Runnable onExit) {
+        this(rootPane, onMapSelected, onExit, new MenuCaptures());
+    }
+
+    /**
+     * Creates the navigator with the captures its menus show.
+     *
+     * @param rootPane      the pane the menus are shown on
+     * @param onMapSelected called with the map the player picked
+     * @param onExit        called when the player asks to leave the application
+     * @param captures      the thumbnails of the map cards and the backgrounds of the main menu
+     */
+    MenuNavigator(StackPane rootPane, Consumer<MapType> onMapSelected, Runnable onExit, MenuCaptures captures) {
+        this.captures = captures;
         this.rootPane = rootPane;
         this.onMapSelected = onMapSelected;
         this.onExit = onExit;
@@ -51,6 +71,9 @@ final class MenuNavigator {
             createMainMenuPanel();
         }
 
+        if (mainMenuBackdrop.imageCount() > 0) {
+            rootPane.getChildren().add(mainMenuBackdrop);
+        }
         rootPane.getChildren().add(mainMenuPanel);
         mainMenuPanel.toFront();
     }
@@ -68,6 +91,7 @@ final class MenuNavigator {
     }
 
     private void createMainMenuPanel() {
+        mainMenuBackdrop = new MenuBackdrop(captures.backgrounds());
         mainMenuPanel = new MainMenuPanel();
 
         mainMenuPanel.prefWidthProperty().bind(rootPane.widthProperty().multiply(MAIN_MENU_WIDTH_RATIO));
@@ -79,7 +103,7 @@ final class MenuNavigator {
     }
 
     private void createMapSelectionPanel() {
-        mapSelectionPanel = new MapSelectionPanel();
+        mapSelectionPanel = new MapSelectionPanel(captures);
 
         mapSelectionPanel.prefWidthProperty().bind(rootPane.widthProperty().multiply(MAP_SELECTION_WIDTH_RATIO));
         mapSelectionPanel.prefHeightProperty().bind(rootPane.heightProperty().multiply(MAP_SELECTION_HEIGHT_RATIO));
