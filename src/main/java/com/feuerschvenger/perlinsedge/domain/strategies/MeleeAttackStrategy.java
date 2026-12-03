@@ -29,9 +29,20 @@ public class MeleeAttackStrategy implements CreatureAttackStrategy {
     @Override
     public void updateAttack(Creature self, double deltaTime, CreatureContext context) {
         if (canAttack(self, context)) {
-            context.player().takeDamage(self.getAttackDamage());
-            self.resetAttackCooldown();
+            strike(self, context);
         }
+    }
+
+    /**
+     * Strikes the player and starts the cooldown of the creature, without asking whether it may: a subclass that
+     * decides for itself when to strike calls it once it has.
+     *
+     * @param self    the attacker
+     * @param context what the attacker can see of the world: the map, the player and the occupancy
+     */
+    protected final void strike(Creature self, CreatureContext context) {
+        context.player().takeDamage(self.getAttackDamage());
+        self.resetAttackCooldown();
     }
 
     /**
