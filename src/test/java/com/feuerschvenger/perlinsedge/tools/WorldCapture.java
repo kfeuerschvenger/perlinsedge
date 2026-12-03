@@ -72,7 +72,7 @@ public final class WorldCapture {
     }
 
     /**
-     * Renders the world of a spec with the camera centred on the spawn point.
+     * Renders the world of a spec with the camera centred on the tile {@link #frameOf} chooses.
      *
      * @param spec what to render
      * @return the rendered view, as large as the spec asks and opaque
@@ -93,7 +93,8 @@ public final class WorldCapture {
     /** Draws the frames of a world on a canvas and takes the snapshot. */
     private static WritableImage draw(CaptureSpec spec, GameStateManager state) {
         final var canvas = new Canvas(spec.width(), spec.height());
-        final var camera = cameraOnSpawn(state.getCurrentMap(), canvas, spec.zoom());
+        final var center = frameOf(state.getCurrentMap(), spec);
+        final var camera = cameraOnTile(center, canvas, spec.zoom());
         final var renderer = new FxRenderer(canvas.getGraphicsContext2D(), camera, state);
         for (var frame = 0; frame < WARM_UP_FRAMES; frame++) {
             renderer.render(FRAME_ALPHA, FRAME_SECONDS);
@@ -104,17 +105,29 @@ public final class WorldCapture {
     }
 
     /**
-     * Places a camera so the spawn point of a map is in the middle of a canvas.
+     * Chooses the tile a capture is centred on: the tile whose view shows the map type of the spec at its most
+     * recognisable, found by scoring the views of a grid of tiles against the profile of the type. The same map and
+     * spec always give the same tile.
      *
-     * @param map    the map
+     * @param map  the map of the world
+     * @param spec what the capture shows
+     * @return the tile to put in the middle of the view
+     */
+    static SpawnPoint frameOf(TileMap map, CaptureSpec spec) {
+        return new CameraFraming(BiomeProfiles.of(spec.type()), ViewWindow.of(spec)).bestCenter(map);
+    }
+
+    /**
+     * Places a camera so a tile is in the middle of a canvas.
+     *
+     * @param center the tile
      * @param canvas the canvas the world is drawn on
      * @param zoom   the camera zoom
      * @return the camera
      */
-    static FxCamera cameraOnSpawn(TileMap map, Canvas canvas, double zoom) {
+    static FxCamera cameraOnTile(SpawnPoint center, Canvas canvas, double zoom) {
         final var camera = new FxCamera(0, 0, zoom);
-        final var spawn = spawnOf(map);
-        camera.centerOnTile(spawn.x(), spawn.y(), canvas);
+        camera.centerOnTile(center.x(), center.y(), canvas);
         return camera;
     }
 

@@ -50,12 +50,11 @@ class WorldCaptureTest {
     }
 
     @Test
-    void theCameraPutsTheSpawnTileInTheMiddleOfTheCanvas() {
-        final var map = new TileMap(300, 300, new SpawnPoint(150, 150));
+    void theCameraPutsTheChosenTileInTheMiddleOfTheCanvas() {
         final var graphics = AppConfig.getInstance().graphics();
 
         final var camera = FxToolkitSupport.onFx(
-                () -> WorldCapture.cameraOnSpawn(map, new Canvas(WIDTH, HEIGHT), 1.0));
+                () -> WorldCapture.cameraOnTile(new SpawnPoint(150, 150), new Canvas(WIDTH, HEIGHT), 1.0));
 
         // The tile (150, 150) is at x = 0 and at y = 300 half tile heights from the origin of the world
         assertEquals(WIDTH / 2.0, camera.getX(), graphics.getTileHalfWidth());

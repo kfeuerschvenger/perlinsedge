@@ -15,13 +15,13 @@ import java.util.List;
 public record CaptureJob(String file, CaptureSpec spec) {
 
     /** The width in pixels the thumbnails are rendered at, before they are shrunk. */
-    private static final int THUMBNAIL_RENDER_WIDTH = 768;
+    private static final int THUMBNAIL_RENDER_WIDTH = 1152;
 
     /** The height in pixels the thumbnails are rendered at, before they are shrunk. */
-    private static final int THUMBNAIL_RENDER_HEIGHT = 480;
+    private static final int THUMBNAIL_RENDER_HEIGHT = 720;
 
-    /** How much the thumbnails are shrunk, which makes them 384 by 240. */
-    private static final int THUMBNAIL_DOWNSCALE = 2;
+    /** How much the thumbnails are shrunk, which makes them 384 by 240 and shows more of the map in each. */
+    private static final int THUMBNAIL_DOWNSCALE = 3;
 
     /** The map types of the backgrounds of the main menu, in the order they rotate. */
     private static final MapType[] BACKGROUND_TYPES = {MapType.DENSE_FOREST, MapType.DESERT, MapType.TUNDRA,
@@ -48,7 +48,8 @@ public record CaptureJob(String file, CaptureSpec spec) {
     }
 
     /**
-     * Gives the seed the menus show a map type with, chosen by eye for open ground with trees, water or rock in view.
+     * Gives the seed the menus show a map type with, chosen by eye among the seeds whose best framed view shows the
+     * signature terrain of the type most clearly.
      *
      * @param type the map type
      * @return the seed
@@ -57,12 +58,12 @@ public record CaptureJob(String file, CaptureSpec spec) {
         return switch (type) {
             case DENSE_FOREST -> 6;
             case SWAMP -> 5;
-            case ISLANDS -> 6;
+            case ISLANDS -> 8;
             case DESERT -> 4;
             case TUNDRA -> 2;
-            case RIVERS -> 5;
-            case MEDITERRANEAN -> 1;
-            case MOUNTAINOUS -> 5;
+            case RIVERS -> 3;
+            case MEDITERRANEAN -> 2;
+            case MOUNTAINOUS -> 6;
         };
     }
 }
