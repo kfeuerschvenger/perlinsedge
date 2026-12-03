@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -112,6 +113,8 @@ public final class SpriteManager {
     private final TilePalette tilePalette;
     private List<Image> shimmerLines = List.of();
     private List<Image> slimeFrames = List.of();
+    /** The frames of the arrow, one for each direction, or empty when its art is missing. */
+    private List<Image> arrowFrames = List.of();
 
     /** Loads every sprite the game uses, once. */
     private SpriteManager() {
@@ -122,6 +125,7 @@ public final class SpriteManager {
         loadResourceSprites();
         loadEntitySprites();
         loadCreatureSheets();
+        loadArrowFrames();
         loadItemSprites();
     }
 
@@ -337,6 +341,21 @@ public final class SpriteManager {
         }
     }
 
+    /** Loads the strip of the arrow, leaving the frames empty when it is missing or not 8 cells of 16x16. */
+    private void loadArrowFrames() {
+        final var strip = loadImage(AssetPaths.ARROW_STRIP);
+        if (strip == null) {
+            log.warn("No arrow strip at {}, arrows are drawn as dots", AssetPaths.ARROW_STRIP);
+            return;
+        }
+        arrowFrames = ProjectileFrames.slice(strip);
+        if (arrowFrames.isEmpty()) {
+            log.warn("Arrow strip {} is {}x{}, not {} frames of {}x{}, arrows are drawn as dots",
+                    AssetPaths.ARROW_STRIP, strip.getWidth(), strip.getHeight(), ProjectileFrames.DIRECTIONS,
+                    ProjectileFrames.CELL, ProjectileFrames.CELL);
+        }
+    }
+
     /** Loads the icon of every item type, keeping an entry without image for the types that have no art. */
     private void loadItemSprites() {
         List<String> missing = new ArrayList<>();
@@ -526,6 +545,18 @@ public final class SpriteManager {
             return null;
         }
         return frames.get(row).get(facing.ordinal());
+    }
+
+    /**
+     * Retrieves the frame of an arrow that points one way.
+     *
+     * @param direction the index of the direction, see {@link ProjectileFrames#frameOf}
+     * @return the frame, or empty when there is no arrow art for that direction
+     */
+    public Optional<Image> getArrowFrame(int direction) {
+        return direction >= 0 && direction < arrowFrames.size()
+                ? Optional.of(arrowFrames.get(direction))
+                : Optional.empty();
     }
 
     /**

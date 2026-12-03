@@ -14,13 +14,12 @@ import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.BuildingPreview;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.CameraView;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxBuildingHealthBar;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxCreaturePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxItemDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxPlayerDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxResourceFallbackPainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxTileDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.HealthBarMark;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SelfDrawing;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.TileHighlight;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.AssetPaths;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.BuildingSprites;
@@ -157,8 +156,8 @@ final class FxRenderableDrawer {
             drawHighlightTile(h);
         } else if (object instanceof BuildingPreview bp) {
             drawBuildingGhost(bp, r);
-        } else if (object instanceof HealthBarMark mark) {
-            FxBuildingHealthBar.draw(gc, mark, ZoomSteps.integerArtScale(camera.getZoom()));
+        } else if (object instanceof SelfDrawing art) {
+            art.draw(gc, r.screenX(), r.screenY(), camera.getZoom());
         }
     }
 

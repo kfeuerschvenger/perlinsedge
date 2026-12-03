@@ -1,7 +1,7 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.config.LootManager;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.entities.Entity;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
@@ -10,7 +10,6 @@ import com.feuerschvenger.perlinsedge.domain.pathfinding.InteractionPlanner;
 import com.feuerschvenger.perlinsedge.domain.utils.DamageNumbers;
 import com.feuerschvenger.perlinsedge.domain.utils.Hashes;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -22,15 +21,40 @@ import java.util.Random;
  * Handles attack direction calculation, damage application, enemy updates, and death processing.
  */
 @Slf4j
-@RequiredArgsConstructor
 public class CombatManager {
     private static final double FULL_CIRCLE_RADIANS = 2 * Math.PI;
     private static final double DIRECTION_SECTOR_SIZE = Math.PI / 4; // 45-degree sectors
     private static final double HALF_SECTOR_ADJUSTMENT = DIRECTION_SECTOR_SIZE / 2;
 
     private final GameStateManager gameState;
+    /** Flies the shots of the world and settles where they end, through the damage path of this manager. */
+    private final ProjectileManager projectiles;
     /** How many creatures have died, which steps the seed of the loot draws. */
     private long deaths;
+
+    /**
+     * Creates the manager, together with the projectile manager whose hits go through {@link #damage}.
+     *
+     * @param gameState the state the combat reads and changes
+     */
+    public CombatManager(GameStateManager gameState) {
+        this.gameState = gameState;
+        this.projectiles = new ProjectileManager(gameState, this);
+    }
+
+    /**
+     * Flies every shot in the world for a stretch of time and settles the ones that are done.
+     *
+     * @param deltaTime Time since last update in seconds
+     */
+    public void updateProjectiles(double deltaTime) {
+        projectiles.update(deltaTime);
+    }
+
+    /** Forgets every shot in flight, as when the world they flew in is gone. */
+    public void clearProjectiles() {
+        projectiles.clear();
+    }
 
     /**
      * Updates all creatures in the game world. The attack of a creature belongs to its attack strategy, which runs
@@ -97,7 +121,7 @@ public class CombatManager {
             return Strike.COOLDOWN;
         }
 
-        damage(target, player);
+        damage(target, player.getAttackDamage(), player);
         return Strike.HIT;
     }
 
@@ -114,11 +138,23 @@ public class CombatManager {
         return (int) (adjustedAngle / DIRECTION_SECTOR_SIZE);
     }
 
-    /** Deals the damage of the item in hand to an enemy, shows the number and processes its death. */
-    private void damage(Creature creature, Player player) {
+    /**
+     * Hurts a creature, which every blow on a creature goes through, a swing of the player and an arrow alike: the
+     * creature reacts to the source, takes the damage, the number that shows what the blow took off floats up, and a
+     * creature that died drops its loot and lets go of its tile.
+     *
+     * @param creature the creature that is hit
+     * @param amount   the damage of the blow
+     * @param source   who dealt it, or null when unknown, which decides how the creature reacts; a creature that is
+     *                 already dead is not hurt again
+     */
+    public void damage(Creature creature, double amount, Entity source) {
+        if (creature.isDead()) {
+            return;
+        }
         // The number shows what the hit took off, so a blow that kills a creature shows only the health it had left
         final double healthBefore = creature.getHealth();
-        creature.takeDamage(player.getAttackDamage(), player);
+        creature.takeDamage(amount, source);
         gameState.getDamageNumbers().spawn(DamageNumbers.Kind.CREATURE, healthBefore - creature.getHealth(),
                 creature.getPosX(), creature.getPosY(), gameState.getGameTime());
         if (creature.isDead()) {

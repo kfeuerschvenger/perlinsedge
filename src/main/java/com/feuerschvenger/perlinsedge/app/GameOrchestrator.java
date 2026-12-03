@@ -167,6 +167,7 @@ public class GameOrchestrator {
 
         gameState.resetGameState();
         faunaDirector.clear();
+        combatManager.clearProjectiles();
         AppConfig.getInstance().world().setCurrentMapType(selectedMapType);
 
         var newSeed = seedSource.nextLong();
@@ -363,6 +364,8 @@ public class GameOrchestrator {
             gameState.getClickFeedback().clear();
             // The lights belong to the map that is being replaced
             gameState.getLights().clear();
+            // So do the shots in flight over it
+            combatManager.clearProjectiles();
             // So do the stations, which stand on that map
             gameState.getStations().clear();
             // And the spawn point, which is a bag lying on it
@@ -384,6 +387,7 @@ public class GameOrchestrator {
                 gameState.setPlayer(null);
                 // The animals counted for the old world must not be topped up on the new map
                 faunaDirector.clear();
+                combatManager.clearProjectiles();
                 repairAfterReplacedMap(request, e);
             }
             throw e;
@@ -464,6 +468,8 @@ public class GameOrchestrator {
         itemDropManager.update();
         stationManager.update(deltaTime);
         combatManager.updateCreatures(deltaTime);
+        // The shots fly after the creatures have moved, so they meet the creatures where they now are
+        combatManager.updateProjectiles(deltaTime);
         faunaDirector.update(deltaTime);
 
         if (gameState.shouldCenterCamera()) {

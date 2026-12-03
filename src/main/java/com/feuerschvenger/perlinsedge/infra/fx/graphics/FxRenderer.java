@@ -26,10 +26,12 @@ import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDamageNumbersP
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxDebugDrawingHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxHurtGlow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxObjectShadows;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxProjectilePainter;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxShadowHelper;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxShadowPass;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxSkyTint;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.HealthBarMark;
+import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SelfDrawing;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.SunShadow;
 import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.TileHighlight;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.AssetPaths;
@@ -41,6 +43,7 @@ import com.feuerschvenger.perlinsedge.infra.fx.utils.GrayscaleTiles;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.GroundShadow;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.HitShake;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.HurtReaction;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.ProjectileFrames;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.ResourceKindCache;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SilhouetteSprites;
 import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteLayout;
@@ -52,7 +55,9 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Renders an isometric tile map with frustum culling optimization.
@@ -98,6 +103,8 @@ public class FxRenderer {
 
     /** Share of the height of a tile below its top vertex at which a resource is depth sorted. */
     private static final double RESOURCE_DEPTH_SHARE = 0.5;
+    /** How far below its tile centre, in half tile heights, a projectile is depth sorted, as a creature is. */
+    private static final double PROJECTILE_DEPTH_HALF_TILES = 1.5;
     /** How far past the tile the ghost is depth sorted, so it stands over the ground of its tile. */
     private static final double GHOST_DEPTH_NUDGE = 0.5;
 
@@ -151,6 +158,8 @@ public class FxRenderer {
     private final FxSkyTint skyTint = new FxSkyTint();
     /** Draws what the queues hold. */
     private final FxRenderableDrawer drawer;
+    /** The art of an arrow for each direction it can point in, a dot where the frame is missing. */
+    private final List<SelfDrawing> arrowArt;
     /** The values of the frame being drawn, written at the start of every frame. */
     private final FrameState frame = new FrameState();
     /** The palm or cactus choice of the desert trees, worked out once per tree instead of once per frame. */
@@ -202,6 +211,11 @@ public class FxRenderer {
         this.gameState = gameState;
         this.spriteManager = SpriteManager.getInstance();
         this.drawer = new FxRenderableDrawer(gc, camera, gameState, spriteManager);
+        this.arrowArt = IntStream.range(0, ProjectileFrames.DIRECTIONS)
+                .mapToObj(direction -> spriteManager.getArrowFrame(direction)
+                        .map(FxProjectilePainter::framed)
+                        .orElseGet(FxProjectilePainter::dot))
+                .toList();
     }
 
     /**
@@ -288,6 +302,7 @@ public class FxRenderer {
         queueHover(f);
         queuePlayer(f, alpha);
         queueCreatures(f, alpha);
+        queueProjectiles(f, alpha);
         queueDroppedItems(f);
         drawFrame(f, sky);
 
@@ -727,6 +742,28 @@ public class FxRenderer {
         if (shadowReaches) {
             art.addShadow(dynamicShadows, creatureScreenX, creatureScreenY, f.zoom, creature, creatureFrame,
                     currentFrameGameTime);
+        }
+    }
+
+    /**
+     * Adds the projectiles in flight that are within the view to the render queue, drawn where they are between the
+     * last two updates and sorted by depth with everything else.
+     */
+    private void queueProjectiles(FrameState f, double alpha) {
+        final var shots = gameState.getProjectiles();
+        for (int i = 0, count = shots.size(); i < count; i++) {
+            final var shot = shots.get(i);
+            final var shotX = shot.getInterpolatedX(alpha);
+            final var shotY = shot.getInterpolatedY(alpha);
+            final var screenX = (shotX - shotY) * f.halfTileWidth + f.offsetX;
+            final var screenY = (shotX + shotY) * f.halfTileHeight + f.offsetY;
+            if (ScreenCulling.isCreatureVisible(screenX, screenY, f.tileWidth, f.tileHeight, canvas.getWidth(),
+                    canvas.getHeight())) {
+                final var art = arrowArt.get(ProjectileFrames.frameOf(shot.directionX(), shot.directionY(),
+                        f.halfTileWidth, f.halfTileHeight));
+                renderQueue.add(screenX, screenY, screenY + f.halfTileHeight * PROJECTILE_DEPTH_HALF_TILES, art,
+                        null, false, null);
+            }
         }
     }
 
