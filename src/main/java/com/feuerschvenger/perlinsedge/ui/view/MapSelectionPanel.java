@@ -1,10 +1,12 @@
 package com.feuerschvenger.perlinsedge.ui.view;
 
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.MenuCaptures;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -28,11 +30,24 @@ public final class MapSelectionPanel extends VBox {
     private static final double FULL_PERCENT = 100.0;
     private static final double BUTTON_WIDTH = 160;
     private static final double BUTTON_HEIGHT = 36;
+    /** The gap between the thumbnail of a card and its name. */
+    private static final double CARD_GRAPHIC_GAP = 6;
 
     private Consumer<MapType> onMapSelected;
     private Runnable onBackAction;
 
+    /** Creates the panel with the captures the game ships, which the cards show above their names. */
     public MapSelectionPanel() {
+        this(new MenuCaptures());
+    }
+
+    /**
+     * Creates the panel with the thumbnails of the given captures. A map type with no thumbnail gets a card with its
+     * name only.
+     *
+     * @param captures the captures the cards show
+     */
+    public MapSelectionPanel(MenuCaptures captures) {
         setSpacing(PANEL_SPACING); // Spacing between elements in the VBox
         setAlignment(Pos.CENTER); // Center elements horizontally and vertically
 
@@ -76,7 +91,7 @@ public final class MapSelectionPanel extends VBox {
         var col = 0;
         var row = 0;
         for (MapType mapType : selectableMaps) {
-            var mapButton = createMapButton(mapType);
+            var mapButton = createMapButton(mapType, captures);
             mapGrid.add(mapButton, col, row);
 
             mapButton.setOnAction((ActionEvent e) -> {
@@ -110,11 +125,19 @@ public final class MapSelectionPanel extends VBox {
      * Creates a styled button for map selection.
      *
      * @param mapType The MapType associated with this button.
+     * @param captures The captures, whose thumbnail of the map type is shown above its name when there is one.
      * @return The configured Button.
      */
-    private static Button createMapButton(MapType mapType) {
+    private static Button createMapButton(MapType mapType, MenuCaptures captures) {
         var button = new Button(UiTheme.caps(mapType.getDisplayName()));
         button.getStyleClass().add(UiTheme.CARD);
+        captures.thumbnail(mapType).ifPresent(image -> {
+            button.setGraphic(new CaptureThumbnail(image, button));
+            button.setContentDisplay(ContentDisplay.TOP);
+            button.setGraphicTextGap(CARD_GRAPHIC_GAP);
+            // The card takes the size of its grid cell, not the size of the thumbnail inside it
+            button.setMinSize(0, 0);
+        });
         // Set maximum width/height so button fills its grid cell
         button.setMaxWidth(Double.MAX_VALUE);
         button.setMaxHeight(Double.MAX_VALUE);

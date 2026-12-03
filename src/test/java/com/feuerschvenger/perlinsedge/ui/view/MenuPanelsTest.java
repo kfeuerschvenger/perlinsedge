@@ -1,10 +1,12 @@
 package com.feuerschvenger.perlinsedge.ui.view;
 
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.MenuCaptures;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.effect.ColorAdjust;
 import javafx.scene.image.ImageView;
@@ -185,6 +187,59 @@ class MenuPanelsTest {
         click(button(panel, "BACK"));
 
         assertEquals(List.of("back"), fired);
+    }
+
+    @Test
+    void everyCardShowsItsThumbnailAboveItsNameWhenTheCapturesAreThere() {
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(path ->
+                MenuPanelsTest.class.getResourceAsStream(path))));
+
+        for (MapType type : MapType.values()) {
+            final Button card = button(panel, UiTheme.caps(type.getDisplayName()));
+            final ImageView thumbnail = assertInstanceOf(ImageView.class, card.getGraphic());
+            assertNotNull(thumbnail.getImage());
+            assertEquals(ContentDisplay.TOP, card.getContentDisplay());
+        }
+    }
+
+    @Test
+    void aCardWithNoCaptureFallsBackToItsNameOnly() {
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(MenuCaptures.none()));
+
+        for (MapType type : MapType.values()) {
+            final Button card = button(panel, UiTheme.caps(type.getDisplayName()));
+            assertNull(card.getGraphic());
+            assertEquals(ContentDisplay.LEFT, card.getContentDisplay());
+        }
+    }
+
+    @Test
+    void aMissingThumbnailLeavesOnlyThatCardWithoutOne() {
+        final String missing = MenuCaptures.thumbnailFile(MapType.TUNDRA);
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(path -> path.endsWith(missing)
+                ? null : MenuPanelsTest.class.getResourceAsStream(path))));
+
+        assertNull(button(panel, UiTheme.caps(MapType.TUNDRA.getDisplayName())).getGraphic());
+        assertNotNull(button(panel, UiTheme.caps(MapType.DESERT.getDisplayName())).getGraphic());
+    }
+
+    @Test
+    void theThumbnailFollowsTheSizeOfItsCardAndKeepsItsRatio() {
+        final MapSelectionPanel panel = onFx(() -> new MapSelectionPanel(new MenuCaptures(path ->
+                MenuPanelsTest.class.getResourceAsStream(path))));
+        run(() -> {
+            new Scene(panel);
+            panel.resize(900, 700);
+            panel.applyCss();
+            panel.layout();
+        });
+
+        final Button card = button(panel, UiTheme.caps(MapType.DESERT.getDisplayName()));
+        final ImageView thumbnail = assertInstanceOf(ImageView.class, card.getGraphic());
+        assertTrue(thumbnail.getFitWidth() <= card.getWidth());
+        assertTrue(thumbnail.getFitHeight() <= card.getHeight());
+        assertEquals(thumbnail.getImage().getWidth() / thumbnail.getImage().getHeight(),
+                thumbnail.getBoundsInLocal().getWidth() / thumbnail.getBoundsInLocal().getHeight(), 0.05);
     }
 
     // ---- theme ----

@@ -1,9 +1,11 @@
 package com.feuerschvenger.perlinsedge.app;
 
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
+import com.feuerschvenger.perlinsedge.infra.fx.utils.MenuCaptures;
 import com.feuerschvenger.perlinsedge.ui.view.FxToolkitSupport;
 import com.feuerschvenger.perlinsedge.ui.view.MainMenuPanel;
 import com.feuerschvenger.perlinsedge.ui.view.MapSelectionPanel;
+import com.feuerschvenger.perlinsedge.ui.view.MenuBackdrop;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -60,9 +62,38 @@ class MenuNavigatorTest {
             root = new StackPane();
             root.setPrefSize(1000, 600);
             new Scene(root);
-            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"));
+            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), MenuCaptures.none());
             return null;
         });
+    }
+
+    @Test
+    void theBackdropIsBehindTheMainMenuWhenThereAreCaptures() {
+        onFx(() -> {
+            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(path ->
+                    MenuNavigatorTest.class.getResourceAsStream(path)));
+            menus.showMainMenu();
+            return null;
+        });
+
+        assertEquals(2, root.getChildren().size());
+        assertInstanceOf(MenuBackdrop.class, root.getChildren().getFirst());
+        assertInstanceOf(MainMenuPanel.class, root.getChildren().getLast());
+    }
+
+    @Test
+    void theBackdropStaysOnAcrossVisitsToTheMainMenuWithoutBeingDuplicated() {
+        onFx(() -> {
+            menus = new MenuNavigator(root, started::add, () -> exits.add("exit"), new MenuCaptures(path ->
+                    MenuNavigatorTest.class.getResourceAsStream(path)));
+            menus.showMainMenu();
+            menus.showMapSelectionMenu();
+            menus.showMainMenu();
+            return null;
+        });
+
+        assertEquals(2, root.getChildren().size());
+        assertInstanceOf(MenuBackdrop.class, root.getChildren().getFirst());
     }
 
     @Test

@@ -34,6 +34,8 @@ public final class UiTheme {
     public static final String PANEL = "pe-panel";
     /** Full screen translucent backdrop. */
     public static final String BACKDROP = "pe-backdrop";
+    /** Translucent layer that dims the captures behind the main menu. */
+    public static final String MENU_DIM = "pe-menu-dim";
     /** Background of an inventory grid. */
     public static final String GRID = "pe-grid";
     /** Large title text. */

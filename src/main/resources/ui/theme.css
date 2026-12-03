@@ -58,6 +58,10 @@
     -fx-background-color: rgba(29, 24, 48, 0.7);
 }
 
+.pe-menu-dim {
+    -fx-background-color: rgba(29, 24, 48, 0.3);
+}
+
 .pe-grid {
     -fx-background-color: rgba(29, 24, 48, 0.5);
     -fx-background-radius: 6;
