@@ -46,6 +46,9 @@ public final class AssetPaths {
     /** The empty heart icon. */
     public static final String HEART_EMPTY = BASE + "gui/heart-empty.png";
 
+    /** The folder of the in-game captures the menus show. */
+    public static final String CAPTURES = BASE + "gui/captures/";
+
     /** The art of the one translucent sheet every water tile is covered with. */
     public static final String WATER_SHEET = "sheet";
 
