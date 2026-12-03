@@ -156,6 +156,16 @@ public enum ItemType {
             "Hold it to raise fences, chests and workbenches, " +
                     "and to take them down again."
     ),
+    BOW(
+            1,
+            "Loose an arrow at a creature from a distance. " +
+                    "Up close it is only a very awkward club."
+    ),
+    ARROW(
+            64,
+            "Ammunition for the bow. Arrows that miss lie where they land, " +
+                    "so go and pick them up."
+    ),
     POTION_HEALTH(
             8,
             "A magical brew for when things go wrong, " +
@@ -242,7 +252,7 @@ public enum ItemType {
                 case AXE, PICKAXE, SWORD -> "Stone " + generated.toLowerCase(Locale.ROOT);
                 case WOOD_LOG, WOOD_PLANK, STONE, STONE_BRICK, IRON_ORE, IRON_INGOT, CRYSTALS, REFINED_CRYSTALS, COAL,
                      CHARCOAL, FIBER, SLIME_BALL, STICK, LEATHER, BONE, FLINT, RAW_MEAT, COOKED_MEAT, TORCH,
-                     IRON_PICKAXE, IRON_AXE, IRON_SWORD, HAMMER, POTION_HEALTH -> generated;
+                     IRON_PICKAXE, IRON_AXE, IRON_SWORD, HAMMER, BOW, ARROW, POTION_HEALTH -> generated;
             };
         }
     }

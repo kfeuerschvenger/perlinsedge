@@ -426,6 +426,34 @@ def sword(blade_ramp=STONE):
     return finish(cv)
 
 
+def bow():
+    cv = Canvas(SIZE, SIZE)
+    # a limb that curves out to the left, from the upper tip to the lower tip, with a leather grip in the middle
+    for y in range(2, 14):
+        x = round(5 + 6 * ((y - 7.5) / 5.5) ** 2)
+        px(cv, x, y, WOOD[3] if y < 6 else WOOD[2] if y < 10 else WOOD[1])
+        px(cv, x + 1, y, WOOD[1] if y < 6 else WOOD[0])
+    rect(cv, 4, 7, 5, 8, LEATHER[3])
+    rect(cv, 4, 8, 5, 8, LEATHER[1])
+    # the string, drawn tight between the two tips
+    line(cv, 11, 2, 11, 13, "#fcf4e4")
+    px(cv, 12, 1, WOOD[3])
+    px(cv, 12, 14, WOOD[1])
+    return finish(cv)
+
+
+def arrow():
+    cv = Canvas(SIZE, SIZE)
+    # two arrows with a stick for a shaft, a flint head at the upper right and a fiber fletching at the tail
+    for dx, dy in ((0, 0), (3, 2)):
+        line(cv, 2 + dx, 11 + dy, 11 + dx, 2 + dy, WOOD[2])
+        line(cv, 2 + dx, 12 + dy, 11 + dx, 3 + dy, WOOD[1])
+        pixels(cv, [(11 + dx, 1 + dy), (12 + dx, 2 + dy), (12 + dx, 1 + dy), (13 + dx, 0 + dy)], FLINT[3])
+        pixels(cv, [(11 + dx, 2 + dy), (12 + dx, 3 + dy)], FLINT[2])
+        pixels(cv, [(2 + dx, 10 + dy), (3 + dx, 11 + dy), (1 + dx, 11 + dy), (2 + dx, 12 + dy)], HAY[3])
+    return finish(cv)
+
+
 def iron_pickaxe():
     return pickaxe(STEEL)
 
@@ -481,6 +509,8 @@ ICONS = {
     "iron_axe": iron_axe,
     "iron_sword": iron_sword,
     "hammer": hammer,
+    "bow": bow,
+    "arrow": arrow,
     "potion_health": potion_health,
 }
 
