@@ -165,7 +165,7 @@ public class CombatManager implements ProjectileSink {
         if (!launch(arrow)) {
             return Strike.REFUSED;
         }
-        player.removeItem(new Item(weapon.ammo(), 1), 1);
+        player.removeItem(weapon.ammoPerShot(), RangedWeapon.AMMO_PER_SHOT);
         return Strike.HIT;
     }
 
@@ -175,7 +175,7 @@ public class CombatManager implements ProjectileSink {
      */
     private boolean canShootAt(Creature target, RangedWeapon weapon) {
         final var player = gameState.getPlayer();
-        return player.getItemCount(new Item(weapon.ammo(), 1)) > 0
+        return player.getItemCount(weapon.ammoPerShot()) >= RangedWeapon.AMMO_PER_SHOT
                 && canShootFrom(new PathNode(player.getCurrentTileX(), player.getCurrentTileY()), target, weapon);
     }
 

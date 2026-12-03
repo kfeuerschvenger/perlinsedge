@@ -16,8 +16,7 @@ import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
  * {@link SkeletonAttackStrategy#SHOT_MAX_TILES} tiles away, and it holds its ground instead of closing in while it sees
  * the player within {@link SkeletonMovementStrategy#HOLD_TILES} tiles. Within
  * {@link SkeletonAttackStrategy#ATTACK_RANGE_TILES} it strikes in melee. Its arrows hit only the player and are lost
- * where they land, and it drops up to three arrows with its bones when it dies. It is drawn with the bow drawn for the
- * moment after it shoots or strikes.
+ * where they land, and it drops a few arrows with its bones when it dies.
  */
 public class Skeleton extends Enemy {
     // ==================================================================

@@ -14,6 +14,9 @@ import com.feuerschvenger.perlinsedge.domain.combat.ProjectileProfile;
  */
 public record RangedWeapon(double damage, double cooldownSeconds, double rangeTiles, ItemType ammo) {
 
+    /** Units of ammunition one shot spends. */
+    public static final int AMMO_PER_SHOT = 1;
+
     /**
      * Checks the numbers of the weapon.
      *
@@ -33,5 +36,14 @@ public record RangedWeapon(double damage, double cooldownSeconds, double rangeTi
      */
     public ProjectileProfile projectile() {
         return ProjectileProfile.playerArrow(damage, rangeTiles, ammo);
+    }
+
+    /**
+     * Gives the ammunition one shot spends, to look it up in or take it out of an inventory.
+     *
+     * @return a stack of the ammunition item holding {@link #AMMO_PER_SHOT} units
+     */
+    public Item ammoPerShot() {
+        return new Item(ammo, AMMO_PER_SHOT);
     }
 }

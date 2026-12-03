@@ -2,7 +2,6 @@ package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
-import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.entities.items.RangedWeapon;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ToolStats;
@@ -122,7 +121,7 @@ interface AttackMode {
         /** {@inheritDoc} */
         @Override
         public boolean isEquipped(Player player) {
-            return player.getItemCount(new Item(weapon.ammo(), 1)) > 0;
+            return player.getItemCount(weapon.ammoPerShot()) >= RangedWeapon.AMMO_PER_SHOT;
         }
 
         /** {@inheritDoc} */
