@@ -8,6 +8,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,6 +27,29 @@ class MenuBackdropTest {
     private static final double WIDTH = 400;
     private static final double HEIGHT = 300;
 
+    /** A hold so long that the rotation never moves on by itself while a test runs. */
+    private static final Duration LONG_HOLD = Duration.hours(1);
+
+    /** The fade of the backdrops that are built by hand. */
+    private static final Duration SHORT_FADE = Duration.millis(20);
+
+    /** The backdrops this test put on a scene, whose rotation is stopped when the test ends. */
+    private final List<MenuBackdrop> shown = new ArrayList<>();
+
+    @AfterEach
+    void stopEveryRotation() {
+        onFx(() -> {
+            shown.forEach(backdrop -> {
+                final var rotation = backdrop.rotation();
+                if (rotation != null) {
+                    rotation.stop();
+                }
+            });
+            return null;
+        });
+        shown.clear();
+    }
+
     private static <T> T onFx(Supplier<T> supplier) {
         return FxToolkitSupport.onFx(supplier::get);
     }
@@ -41,7 +65,8 @@ class MenuBackdropTest {
     }
 
     /** Puts the backdrop on a scene of its own, as the root pane of the game does. */
-    private static StackPane show(MenuBackdrop backdrop) {
+    private StackPane show(MenuBackdrop backdrop) {
+        shown.add(backdrop);
         return onFx(() -> {
             final var root = new StackPane(backdrop);
             new Scene(root);
@@ -120,7 +145,7 @@ class MenuBackdropTest {
     @Test
     void theEndOfTheFadeOfTheRotationBringsTheNextImageToTheFront() {
         final var images = pictures(2);
-        final var backdrop = onFx(() -> new MenuBackdrop(images, Duration.millis(20), Duration.millis(20)));
+        final var backdrop = onFx(() -> new MenuBackdrop(images, LONG_HOLD, SHORT_FADE));
         show(backdrop);
 
         final var loop = assertInstanceOf(SequentialTransition.class, backdrop.rotation());

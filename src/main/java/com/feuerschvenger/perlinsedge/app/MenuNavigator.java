@@ -32,6 +32,7 @@ final class MenuNavigator {
     /** The captures the menus show, loaded once. */
     private final MenuCaptures captures;
 
+    /** The rotating captures behind the main menu, created with the panel. */
     private MenuBackdrop mainMenuBackdrop;
     private MainMenuPanel mainMenuPanel;
     private MapSelectionPanel mapSelectionPanel;

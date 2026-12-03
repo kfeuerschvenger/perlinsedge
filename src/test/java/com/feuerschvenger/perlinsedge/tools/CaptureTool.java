@@ -6,9 +6,13 @@ import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -26,8 +30,8 @@ import java.util.Set;
  * main menu, into {@code src/main/resources/assets/gui/captures} and a copy of each into
  * {@code docs/private/assets-raw/captures}. With {@code --types} or {@code --seeds} it writes one image for each
  * combination, named {@code <type>-<seed>.png}, into the folder of {@code --out}. With neither it prints the usage and
- * writes nothing, so the shipped images are only replaced on request. An unknown flag, or {@code --menu} together
- * with {@code --types} or {@code --seeds}, is an error. Arguments, all optional:
+ * writes nothing, so the shipped images are only replaced on request. An unknown or repeated flag, or {@code --menu}
+ * together with any other flag, is an error. Arguments, all optional:
  * {@code --types=DESERT,ISLANDS} (default every type), {@code --seeds=1,2,3} (default 1),
  * {@code --width=1024}, {@code --height=768}, {@code --zoom=1.0}, {@code --hour=10.0} (the time of day on the 24 hour
  * clock), {@code --downscale=1} (how many rendered pixels make one written pixel) and
@@ -51,6 +55,9 @@ public final class CaptureTool {
 
     /** The flag that asks for the images of the menus. */
     private static final String MENU_FLAG = "--menu";
+
+    /** The name of the flag that asks for the images of the menus. */
+    private static final String MENU_NAME = "menu";
 
     /** The flags that carry a value, written {@code --name=value}. */
     private static final Set<String> VALUE_FLAGS = Set.of("types", "seeds", "width", "height", "zoom", "hour",
@@ -94,16 +101,50 @@ public final class CaptureTool {
                 for (var type : flags.types()) {
                     for (var seed : flags.seeds()) {
                         final var spec = flags.spec(type, seed);
-                        write(spec, folder.resolve(type.name().toLowerCase(Locale.ROOT) + "-" + seed + ".png"));
+                        store(spec, render(spec), folder.resolve(type.name().toLowerCase(Locale.ROOT) + "-" + seed
+                                + ".png"));
                     }
                 }
             } else {
-                for (var job : CaptureJob.menuSet()) {
-                    write(job.spec(), RESOURCES.resolve(job.file()), REVIEW.resolve(job.file()));
-                }
+                writeMenuSet(Path.of(""));
             }
         } finally {
             Platform.exit();
+        }
+    }
+
+    /**
+     * Writes the images of the menus: every one is rendered before the first is written, so a failure while
+     * rendering never leaves a mix of old and new images.
+     *
+     * @param root the repository root, which must hold the {@code pom.xml}
+     * @throws IOException when an image cannot be written
+     * @throws IllegalStateException when the root holds no {@code pom.xml}
+     */
+    private static void writeMenuSet(Path root) throws IOException {
+        requireRepositoryRoot(root);
+        final var jobs = CaptureJob.menuSet();
+        final var images = new ArrayList<BufferedImage>();
+        for (var job : jobs) {
+            images.add(render(job.spec()));
+        }
+        for (var index = 0; index < jobs.size(); index++) {
+            final var job = jobs.get(index);
+            store(job.spec(), images.get(index), root.resolve(RESOURCES).resolve(job.file()),
+                    root.resolve(REVIEW).resolve(job.file()));
+        }
+    }
+
+    /**
+     * Checks that a folder is the repository root, so the relative output folders do not land somewhere else.
+     *
+     * @param root the folder to check
+     * @throws IllegalStateException when the folder holds no {@code pom.xml}
+     */
+    static void requireRepositoryRoot(Path root) {
+        if (!Files.isRegularFile(root.resolve("pom.xml"))) {
+            throw new IllegalStateException("No pom.xml in " + root.toAbsolutePath()
+                    + ": run the tool from the repository root");
         }
     }
 
@@ -112,36 +153,43 @@ public final class CaptureTool {
      *
      * @param args the flags of the command line
      * @return what the command line asks the tool to write
-     * @throws IllegalArgumentException when a flag is unknown, or {@code --menu} is mixed with a type or seed selection
+     * @throws IllegalArgumentException when a flag is unknown or repeated, or {@code --menu} comes with any other flag
      */
     static Selection select(String[] args) {
+        final var seen = new HashSet<String>();
         for (var arg : args) {
-            if (!MENU_FLAG.equals(arg) && VALUE_FLAGS.stream().noneMatch(name -> arg.startsWith("--" + name + "="))) {
-                throw new IllegalArgumentException("Unknown flag: " + arg + ". " + USAGE);
+            final var name = nameOf(arg).orElseThrow(
+                    () -> new IllegalArgumentException("Unknown flag: " + arg + ". " + USAGE));
+            if (!seen.add(name)) {
+                throw new IllegalArgumentException("Repeated flag: --" + name);
             }
         }
-        final var flags = new Flags(args);
-        final var menu = Arrays.asList(args).contains(MENU_FLAG);
-        final var custom = flags.value("types").isPresent() || flags.value("seeds").isPresent();
-        if (menu && custom) {
-            throw new IllegalArgumentException("--menu cannot be combined with --types or --seeds");
+        final var menu = seen.contains(MENU_NAME);
+        if (menu && seen.size() > 1) {
+            throw new IllegalArgumentException("--menu cannot be combined with any other flag");
         }
         if (menu) {
             return Selection.MENU;
         }
-        return custom ? Selection.CUSTOM : Selection.NONE;
+        return seen.contains("types") || seen.contains("seeds") ? Selection.CUSTOM : Selection.NONE;
     }
 
-    /**
-     * Renders a capture on the JavaFX thread and writes it as a PNG.
-     *
-     * @param spec what to capture
-     * @param files where to write it, one copy for each
-     * @throws IOException when the image cannot be written
-     */
-    static void write(CaptureSpec spec, Path... files) throws IOException {
+    /** Gives the name of a flag without its dashes, or nothing when the argument is not a known flag. */
+    private static Optional<String> nameOf(String arg) {
+        if (MENU_FLAG.equals(arg)) {
+            return Optional.of(MENU_NAME);
+        }
+        return VALUE_FLAGS.stream().filter(name -> arg.startsWith("--" + name + "=")).findFirst();
+    }
+
+    /** Renders a capture on the JavaFX thread and brings it to the size that is written. */
+    private static BufferedImage render(CaptureSpec spec) {
         final var rendered = FxToolkitSupport.onFx(() -> CaptureImages.toBuffered(new WorldCapture().render(spec)));
-        final var image = CaptureImages.downscale(rendered, spec.downscale());
+        return CaptureImages.downscale(rendered, spec.downscale());
+    }
+
+    /** Writes a rendered capture as a PNG, one copy for each file. */
+    private static void store(CaptureSpec spec, BufferedImage image, Path... files) throws IOException {
         for (var file : files) {
             CaptureImages.write(image, file);
             LOG.info("{} {}x{} seed {} written to {}", spec.type(), spec.outputWidth(), spec.outputHeight(),
@@ -149,17 +197,21 @@ public final class CaptureTool {
         }
     }
 
-    /**
-     * The {@code --name=value} flags of a command line.
-     *
-     * @param args the arguments of the command line
-     */
-    private record Flags(String[] args) {
+    /** The {@code --name=value} flags of a command line. */
+    private static final class Flags {
+
+        /** The arguments of the command line. */
+        private final List<String> args;
+
+        /** Keeps the arguments of the command line. */
+        Flags(String[] args) {
+            this.args = List.of(args);
+        }
 
         /** Gives the value of a flag. */
         Optional<String> value(String name) {
             final var prefix = "--" + name + "=";
-            return Arrays.stream(args).filter(arg -> arg.startsWith(prefix)).map(arg -> arg.substring(prefix.length()))
+            return args.stream().filter(arg -> arg.startsWith(prefix)).map(arg -> arg.substring(prefix.length()))
                     .findFirst();
         }
 

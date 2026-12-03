@@ -6,8 +6,8 @@ import com.feuerschvenger.perlinsedge.domain.world.time.DayCycleSettings;
 import java.util.Objects;
 
 /**
- * What one capture shows and how large it is: the world of a map type and a seed, seen from the centre {@link CameraFraming}
- * picks, at a zoom and a time of day.
+ * What one capture shows and how large it is: the world of a map type and a seed, seen from the centre
+ * {@link CameraFraming} picks, at a zoom and a time of day.
  *
  * @param type       the map type of the world
  * @param seed       the seed of the world
@@ -35,9 +35,15 @@ public record CaptureSpec(MapType type, long seed, int width, int height, double
     /** The downscale of a capture when none is asked for. */
     public static final int DEFAULT_DOWNSCALE = 1;
 
-    /** Checks that the type is set and that every size and the time of day are in range. */
+    /** The largest zoom of a capture, far past anything the camera of the game allows. */
+    public static final double MAX_ZOOM = 16.0;
+
+    /** Checks that the type is set and that every size, the zoom and the time of day are in range. */
     public CaptureSpec {
         Objects.requireNonNull(type, "type");
+        if (!(zoom > 0 && zoom <= MAX_ZOOM)) {
+            throw new IllegalArgumentException("The zoom must be above 0 and at most " + MAX_ZOOM + ": " + zoom);
+        }
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("The view must be at least 1x1: " + width + "x" + height);
         }

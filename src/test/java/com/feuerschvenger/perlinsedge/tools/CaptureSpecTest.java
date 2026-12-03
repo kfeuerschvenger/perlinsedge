@@ -53,6 +53,14 @@ class CaptureSpecTest {
     }
 
     @Test
+    void aZoomThatIsNotFiniteAndPositiveIsRefused() {
+        for (var zoom : new double[]{0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, CaptureSpec.MAX_ZOOM + 1}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new CaptureSpec(MapType.SWAMP, 1, 10, 10, zoom, 10.0, 1));
+        }
+    }
+
+    @Test
     void aMissingTypeIsRefused() {
         assertThrows(NullPointerException.class, () -> CaptureSpec.of(null, 1));
     }
