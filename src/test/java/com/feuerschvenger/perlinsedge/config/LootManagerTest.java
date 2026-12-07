@@ -75,6 +75,16 @@ class LootManagerTest {
         assertTrue(drops.getOrDefault(ItemType.STICK, 0) <= 4);
     }
 
+    /** A resource drop drawn from a generator with the same seed is the same drop. */
+    @Test
+    void aResourceDropFromTheSameSeedIsTheSameDrop() {
+        final var first = loot.generateLootForResource(ResourceType.TREE, new Random(5L));
+        final var second = loot.generateLootForResource(ResourceType.TREE, new Random(5L));
+
+        assertEquals(byType(first), byType(second));
+        assertTrue(byType(first).containsKey(ItemType.WOOD_LOG));
+    }
+
     @RepeatedTest(50)
     void skeletonsDropBonesAndUpToThreeArrows() {
         Map<ItemType, Integer> drops = byType(creatureLoot(Species.SKELETON));

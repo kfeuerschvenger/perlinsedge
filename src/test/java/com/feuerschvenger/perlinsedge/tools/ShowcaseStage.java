@@ -16,6 +16,8 @@ import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
+import com.feuerschvenger.perlinsedge.domain.world.model.Resource;
+import com.feuerschvenger.perlinsedge.domain.world.model.ResourceType;
 import com.feuerschvenger.perlinsedge.domain.world.model.SpawnPoint;
 
 import java.util.ArrayList;
@@ -46,6 +48,9 @@ final class ShowcaseStage {
 
     /** The steps a shot is flown for at most, which ends any flight of the scenes. */
     private static final int MAX_FLIGHT_STEPS = 600;
+
+    /** The factor that spreads the visual seed of a planted resource over the tiles, so neighbours look different. */
+    private static final long PLANT_SEED = 7919;
 
     /** The world the scene is staged on. */
     private final GameStateManager state;
@@ -109,6 +114,21 @@ final class ShowcaseStage {
     /** @return the recipes of the game, which the panels of the scene list */
     RecipeManager recipes() {
         return recipes;
+    }
+
+    /** @return the manager that places and uses the structures, which a scene that plays out in time drives too */
+    BuildingManager buildings() {
+        return buildings;
+    }
+
+    /** @return the manager that flies the shots and hurts the creatures */
+    CombatManager combat() {
+        return combat;
+    }
+
+    /** @return the manager that opens the containers the player interacts with */
+    ContainerManager containers() {
+        return containers;
     }
 
     /** @return the tile the scene is built around */
@@ -184,6 +204,21 @@ final class ShowcaseStage {
         for (var step = 0; step < MAX_WALK_STEPS && player.isMoving(); step++) {
             player.update(STEP_SECONDS);
         }
+        return this;
+    }
+
+    /**
+     * Grows a resource on a tile, the way the generator of the world puts one there.
+     *
+     * @param type the kind of resource
+     * @param dx   the columns from the anchor
+     * @param dy   the rows from the anchor
+     * @return this stage
+     */
+    ShowcaseStage plant(ResourceType type, int dx, int dy) {
+        final var tile = at(dx, dy);
+        state.getCurrentMap().getTile(tile.x(), tile.y()).setWorldResource(new Resource(type, tile.x() * PLANT_SEED
+                + tile.y()));
         return this;
     }
 
@@ -451,6 +486,37 @@ final class ShowcaseStage {
         state.setMouseOverTile(tile.x(), tile.y());
         ghost = new Ghost(type, tile.x(), tile.y(), rotation, buildings.getPlacementPreviewColor(tile.x(), tile.y()));
         return this;
+    }
+
+    /**
+     * Places the structure the preview shows, paying for it from the pack of the player as the game does when the
+     * pointer clicks, and takes the preview and the hammer mode away.
+     *
+     * @return this stage
+     * @throws IllegalStateException when no preview is shown or the game refuses the structure, for example because
+     *                               the pack of the player cannot pay for it
+     */
+    ShowcaseStage placePreviewed() {
+        if (ghost == null) {
+            throw new IllegalStateException("No structure is previewed");
+        }
+        final var shown = ghost;
+        try {
+            if (!buildings.placeBuilding(shown.tileX(), shown.tileY())) {
+                throw new IllegalStateException("The game refuses a " + shown.type() + " at " + shown.tileX() + ","
+                        + shown.tileY());
+            }
+        } finally {
+            buildings.setSelectedBuildingType(null);
+            buildings.deactivateBuildingMode();
+            clearPreview();
+        }
+        return this;
+    }
+
+    /** Takes the structure preview away, as the game does when the piece is placed or the hammer leaves the hand. */
+    void clearPreview() {
+        ghost = null;
     }
 
     /** Chooses a structure in building mode, turned the way the rotation key would have turned it. */

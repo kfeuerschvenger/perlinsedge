@@ -82,8 +82,20 @@ public final class LootManager {
      * @return List of generated items (may be empty)
      */
     public List<Item> generateLootForResource(ResourceType resourceType) {
+        return generateLootForResource(resourceType, ThreadLocalRandom.current());
+    }
+
+    /**
+     * Generates loot items for a specific resource type. Every quantity is drawn from the generator given, so a seeded
+     * generator gives the same drop every time.
+     *
+     * @param resourceType The type of resource to generate loot for
+     * @param random       The source of the quantities, which the caller seeds
+     * @return List of generated items (may be empty)
+     */
+    public List<Item> generateLootForResource(ResourceType resourceType, RandomGenerator random) {
         List<LootEntry> entries = resourceLootTables.getOrDefault(resourceType, Collections.emptyList());
-        return generateLootItems(entries, ThreadLocalRandom.current());
+        return generateLootItems(entries, random);
     }
 
     /**

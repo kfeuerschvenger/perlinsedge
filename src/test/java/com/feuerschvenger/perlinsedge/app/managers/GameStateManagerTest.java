@@ -5,17 +5,34 @@ import com.feuerschvenger.perlinsedge.domain.entities.Player;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
 import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
 import com.feuerschvenger.perlinsedge.domain.events.GameKey;
+import com.feuerschvenger.perlinsedge.domain.utils.DamageNumbers;
 import com.feuerschvenger.perlinsedge.ui.controller.KeyController;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameStateManagerTest {
+
+    /** A state built on a pool of damage numbers with a seeded source shows the same shifts as another one built so. */
+    @Test
+    void aStateKeepsTheDamageNumbersItIsGiven() {
+        final var numbers = new DamageNumbers(new Random(1L));
+        final var other = new DamageNumbers(new Random(1L));
+
+        final var state = new GameStateManager(numbers);
+        state.getDamageNumbers().spawn(DamageNumbers.Kind.CREATURE, 3, 1, 1, 0);
+        other.spawn(DamageNumbers.Kind.CREATURE, 3, 1, 1, 0);
+
+        assertSame(numbers, state.getDamageNumbers());
+        assertEquals(other.get(0).getOffsetX(), state.getDamageNumbers().get(0).getOffsetX(), 0.0);
+    }
 
     @Test
     void gameplayInputIsBlockedWhenThereIsNoPlayer() {

@@ -73,7 +73,7 @@ public class GameStateManager {
     /** The flash the cursor shows on the tile of the last click order. */
     private final ClickFeedback clickFeedback = new ClickFeedback();
     /** The numbers that float up from a hit or a heal, on the game clock. */
-    private final DamageNumbers damageNumbers = new DamageNumbers();
+    private final DamageNumbers damageNumbers;
     private boolean isGamePaused;
     private boolean isInventoryOpen;
     /** The place of crafting the open inventory belongs to: the inventory itself, or the station that was clicked. */
@@ -83,6 +83,21 @@ public class GameStateManager {
 
     // Game Configuration
     private GameMode currentGameMode = GameMode.EXPLORATION;
+
+    /** Creates a state whose damage numbers shift to the side by a random amount, as the game plays. */
+    public GameStateManager() {
+        this(new DamageNumbers());
+    }
+
+    /**
+     * Creates a state with the pool of damage numbers it is given, so a pool with a seeded source of shifts gives the
+     * same numbers every time.
+     *
+     * @param damageNumbers the pool of the numbers that float up from a hit or a heal
+     */
+    public GameStateManager(DamageNumbers damageNumbers) {
+        this.damageNumbers = damageNumbers;
+    }
 
     /**
      * Resets all game state to initial values.
