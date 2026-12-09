@@ -57,7 +57,11 @@ jobs:
           VERSION="${TAG#v}"
           mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
       - name: Build and test
+        if: runner.os != 'Linux'
         run: mvn -B verify
+      - name: Build and test under a virtual display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a mvn -B verify
       - name: Upload the jar
         uses: actions/upload-artifact@v7
         with:
