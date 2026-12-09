@@ -67,22 +67,6 @@ Corta, mina, fabrica, arma un campamento y enciende una fogata antes de que oscu
 - **Herramientas que importan.** Hacha, pico, espada, martillo y arco tienen cada uno su trabajo, y el hierro supera a la piedra.
 - **Cuidado con los cofres.** Algunos muerden.
 
-Cada partida sigue el mismo arco:
-
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#dce6f7", "primaryBorderColor": "#2a4f94", "primaryTextColor": "#1d1830", "lineColor": "#2a4f94", "textColor": "#1d1830", "edgeLabelBackground": "#fcf4e4"}}}%%
-flowchart LR
-  Seed["Semilla"] --> Noise["Ruido de Perlin"] --> Biomes["Biomas"] --> World["Mundo"]
-  World --> Gather["Recolectar"] --> Craft["Fabricar"] --> Build["Construir"] --> Night["Sobrevivir a la noche"]
-  Night -.->|amanecer| Gather
-  classDef water fill:#dce6f7,stroke:#2a4f94,color:#1d1830
-  classDef sand fill:#f6e3c4,stroke:#8a5a1c,color:#1d1830
-  classDef fire fill:#ffe2bd,stroke:#b8640a,color:#1d1830
-  class Seed,Noise,Biomes,World water
-  class Gather,Craft,Build sand
-  class Night fire
-```
-
 ## Bajo el capó
 
 <picture>

@@ -67,22 +67,6 @@ Chop, mine, craft, build a camp and light a fire before dark, because the dark h
 - **Tools that matter.** Axe, pickaxe, sword, hammer and bow all have a job, and iron beats stone.
 - **Mind the chests.** Some of them bite.
 
-Every run follows the same arc:
-
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#dce6f7", "primaryBorderColor": "#2a4f94", "primaryTextColor": "#1d1830", "lineColor": "#2a4f94", "textColor": "#1d1830", "edgeLabelBackground": "#fcf4e4"}}}%%
-flowchart LR
-  Seed --> Noise["Perlin noise"] --> Biomes --> World
-  World --> Gather --> Craft --> Build --> Night["Survive the night"]
-  Night -.->|dawn| Gather
-  classDef water fill:#dce6f7,stroke:#2a4f94,color:#1d1830
-  classDef sand fill:#f6e3c4,stroke:#8a5a1c,color:#1d1830
-  classDef fire fill:#ffe2bd,stroke:#b8640a,color:#1d1830
-  class Seed,Noise,Biomes,World water
-  class Gather,Craft,Build sand
-  class Night fire
-```
-
 ## Under the hood
 
 <picture>
