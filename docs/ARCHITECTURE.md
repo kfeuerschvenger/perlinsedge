@@ -18,15 +18,15 @@ This page covers the layers, the game loop, the isometric renderer with its shad
 
 ## Layers and packages
 
-All code lives under `com.feuerschvenger.perlinsedge`, in one Java module of the same name (`module-info.java`). The dependency rule is the point of the layout: the domain imports nothing from `app`, `ui` or `infra`, and not a single JavaFX class, so the rules of the world run and are tested without a toolkit.
+All code lives under `com.feuerschvenger.perlinsedge`, in one Java module of the same name (`module-info.java`). The dependency rule is the point of the layout: the domain imports nothing from `app`, `ui` or `infra` (only `config` for the numbers of the game), and not a single JavaFX class, so the rules of the world run and are tested without a toolkit.
 
 | Package | What lives there | May depend on |
 |---|---|---|
-| `domain` | The world and its rules: `world/model` (tiles and maps), `world/generation` (the pipeline and the recipes), `world/light` and `world/time` (lights and the day cycle), `world/fauna`, `entities` (player, creatures, items, buildings, containers), `strategies`, `combat`, `pathfinding`, `crafting` | itself only |
+| `domain` | The world and its rules: `world/model` (tiles and maps), `world/generation` (the pipeline and the recipes), `world/light` and `world/time` (lights and the day cycle), `world/fauna`, `entities` (player, creatures, items, buildings, containers), `strategies`, `combat`, `pathfinding`, `crafting` | itself, and `config` for the numbers in `AppConfig` |
 | `config` | `AppConfig` (the numbers of the game), `RecipeManager` and `LootManager` (crafting and loot tables) | `domain` |
 | `app` | `Launcher`, `GameApplication`, `GameOrchestrator`, `GameLoop`, input wiring and the mode transitions | everything |
 | `app/managers` | One manager per concern: player, interaction, combat, projectiles, buildings, stations, containers, inventory, item drops and use, the map and the fauna director. `GameStateManager` holds the state they share | `domain`, `config`, and for a few of them the panels of `ui` |
-| `infra/fx` | The renderer and its layers (`graphics`), the painters (`graphics/helpers`), keyboard and mouse (`input`) and the sprite loading (`utils`) | `domain`, JavaFX |
+| `infra/fx` | The renderer and its layers (`graphics`), the painters (`graphics/helpers`), keyboard and mouse (`input`) and the sprite loading (`utils`) | `domain`, `config`, the shared `GameStateManager`, JavaFX |
 | `infra/noise` | `FastNoiseLiteAdapter`, the one implementation of the domain `NoiseSource` port, and the vendored `FastNoiseLite` | `domain` |
 | `ui` | The menus and the panels of the game (`view`) and the key controller | `domain`, `app`, JavaFX |
 
@@ -84,7 +84,7 @@ flowchart TD
 - **Water and columns.** Land tops are drawn at the tile position and the water sheet half a depth step lower. `ColumnPainter` draws the sunk bed under water and the side faces a lower neighbour exposes. `TilePicker` answers which tile is under the mouse by looking at both layers and returning what the player sees on top.
 - **Shadows.** Every shadow of a frame is cast into a `ShadowLayer` at the resolution of the art, one cell per art pixel, keeping the strongest alpha of any shadow in a cell, so two overlapping shadows are as dark as one. Static casters (trees, rocks, buildings) go into a window larger than the canvas that stays put while the camera pans inside it, and the dynamic ones (player, creatures) into a layer the size of the canvas. Masks are cached per shape, sun and sub-cell anchor.
 - **The sun.** `DayCycle` is a pure function of the seconds elapsed: dawn, day, dusk and night, with eased transitions. `SunScreenMapping` turns the position of the sun into a shadow direction on the isometric screen, a morning shadow to the left, a noon shadow toward the viewer and an evening shadow to the right.
-- **Lights.** Sources are registered in the `LightRegistry` (a placed torch is a `PointLight`, the held one a `HeldTorch`) with a radius, a colour, an intensity and a `Flicker`. `LightLayer` works out one cell per art pixel, measures distance on the ground so a circle of tiles becomes an ellipse twice as wide as tall, and combines overlapping lights as `1 - (1 - a)(1 - b)`. The sky tint is turned toward the colour of the light, so a lit patch is a warm wash and never a hole that shows plain ground.
+- **Lights.** Sources are registered in the `LightRegistry` (a placed torch, campfire, furnace or oven is a `BuildingLight`, the held torch a `HeldTorch`) with a radius, a colour, an intensity and a `Flicker`. `LightLayer` works out one cell per art pixel, measures distance on the ground so a circle of tiles becomes an ellipse twice as wide as tall, and combines overlapping lights as `1 - (1 - a)(1 - b)`. The sky tint is turned toward the colour of the light, so a lit patch is a warm wash and never a hole that shows plain ground.
 - **Flat tiles and decals.** Tile types without art are drawn as baked solid-colour blocks (`FlatTiles`). Ground decals and the water shimmer are pure functions of the tile coordinates, the world seed and the game time, so nothing about them is stored.
 
 The renderer reads the domain and never writes it, which is also why the capture tool can drive the real renderer offscreen.

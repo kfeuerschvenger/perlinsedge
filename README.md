@@ -23,7 +23,7 @@
 
 Pick a map type and Perlin noise sculpts the lakes, forests, deserts and mountains you wake up in. Every world is born from its own seed, and the seed is destiny.
 
-Chop, mine, craft, build a camp and light a fire before dark, because the night belongs to the slimes, the skeletons and the occasional chest that is not what it seems.
+Chop, mine, craft, build a camp and light a fire before dark, because the dark hides the slimes, the skeletons and the occasional chest that is not what it seems.
 
 ## Take the tour
 

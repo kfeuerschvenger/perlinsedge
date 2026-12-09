@@ -5,7 +5,7 @@
 
 # Gameplay
 
-Everything a player needs to know about Perlin's Edge: how to move, what to chop, what to smelt, where to sleep and who is waiting in the dark. The world is made of noise, so it will never be the same twice, but the rules below are always the same.
+Everything a player needs to know about Perlin's Edge: how to move, what to chop, what to smelt, where to respawn and who is waiting in the dark. The world is made of noise, so it will never be the same twice, but the rules below are always the same.
 
 This page is the manual. The short pitch lives in the [README](../README.md), and the things that are not in the game yet (a bed, saving and loading, farming and more) are listed in [ROADMAP.md](ROADMAP.md).
 
@@ -116,7 +116,7 @@ In the inventory, drag a stack to move, stack or swap it. Drop it outside the pa
 | Health | 100, with no natural regeneration. Potions and food are how you heal |
 | Walking speed | 5 tiles per second |
 | Slots | 9 hotbar slots plus 18 bag slots |
-| Stacks | 64 for materials and food, 8 for potions, 1 for tools, weapons and the hammer |
+| Stacks | 64 for materials, food, torches and arrows, 8 for potions, 1 for tools, weapons and the hammer |
 
 Only the item in the selected hotbar slot counts as being in hand. A pickaxe sitting in your bag is just a heavy memory, so put your tools on the hotbar.
 

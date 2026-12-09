@@ -23,7 +23,7 @@
 
 Elige un tipo de mapa y el ruido de Perlin esculpe los lagos, bosques, desiertos y montañas donde despiertas. Cada mundo nace de su propia semilla, y la semilla es el destino.
 
-Corta, mina, fabrica, arma un campamento y enciende una fogata antes de que oscurezca, porque la noche pertenece a los slimes, a los esqueletos y a algún cofre que no es lo que parece.
+Corta, mina, fabrica, arma un campamento y enciende una fogata antes de que oscurezca, porque la oscuridad esconde a los slimes, a los esqueletos y a algún cofre que no es lo que parece.
 
 ## El recorrido
 
