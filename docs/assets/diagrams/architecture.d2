@@ -1,0 +1,80 @@
+# Perlin's Edge architecture, light variant.
+# Render from this folder:
+#   d2 --layout elk --theme 0 --pad 40 architecture.d2 architecture.svg
+#   d2 --layout elk --theme 200 --pad 40 architecture-dark.d2 architecture-dark.svg
+# The colours are the brand roles of docs/assets/brand: water, sand, crystal, grass, fire and the outline violet.
+# architecture-dark.d2 imports this file and swaps the classes for dark tones.
+
+direction: down
+
+classes: {
+  water: {style: {fill: "#d6e2f7"; stroke: "#2a4f94"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  sand: {style: {fill: "#f8e6c8"; stroke: "#a9702c"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  crystal: {style: {fill: "#e9dcfb"; stroke: "#7d45c9"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  grass: {style: {fill: "#d5eed6"; stroke: "#2f7a37"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  fire: {style: {fill: "#ffe6c2"; stroke: "#b86a00"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  ink: {style: {fill: "#fcf4e4"; stroke: "#1d1830"; font-color: "#1d1830"; border-radius: 10; stroke-width: 2}}
+  group-water: {style: {fill: "#f0f5fd"; stroke: "#2a4f94"; font-color: "#2a4f94"; border-radius: 16; stroke-dash: 4; bold: true}}
+  group-grass: {style: {fill: "#f1faf1"; stroke: "#2f7a37"; font-color: "#2f7a37"; border-radius: 16; stroke-dash: 4; bold: true}}
+  group-sand: {style: {fill: "#fdf6e9"; stroke: "#a9702c"; font-color: "#7a4d12"; border-radius: 16; stroke-dash: 4; bold: true}}
+  group-crystal: {style: {fill: "#f6f0fd"; stroke: "#7d45c9"; font-color: "#5a2fa0"; border-radius: 16; stroke-dash: 4; bold: true}}
+  flow: {style: {stroke: "#2a4f94"; font-color: "#2a4f94"; stroke-width: 2}}
+  uses: {style: {stroke: "#7d45c9"; font-color: "#5a2fa0"; stroke-width: 2; stroke-dash: 4}}
+}
+
+app: "app and app/managers" {
+  class: group-water
+  entry: "Launcher, GameApplication\nwindow, menus, launch options" {class: water}
+  orch: "GameOrchestrator\nbuilds the managers, new games,\ninput wiring, mode transitions" {class: water}
+  loop: "GameLoop\nAnimationTimer, fixed step 1/60 s,\nthen one render with alpha" {class: fire}
+  managers: "Managers\nplayer, interaction, combat, projectiles,\nbuildings, stations, drops, map, fauna" {class: water}
+}
+
+fx: "ui and infra/fx (JavaFX)" {
+  class: group-sand
+  input: "ui/controller, infra/fx/input\nkeys, mouse, edge panning" {class: sand}
+  panels: "ui/view\nmenus, inventory, hotbar, minimap" {class: sand}
+  renderer: "FxRenderer\nculling, depth sort, shadows,\nlights, sky tint over the canvas" {class: fire}
+  sprites: "infra/fx/utils\nSpriteManager, flat tiles, decals,\ncreature sheets" {class: sand}
+}
+
+domain: "domain (no JavaFX)" {
+  class: group-grass
+  world: "world/model\nTileMap, Tile, WalkableRegions" {class: grass}
+  gen: "world/generation\nMapGenerator, GenerationPass,\nMapRecipe per MapType" {class: grass}
+  creatures: "entities, strategies, fauna\nCreature, movement and\nattack strategies, FaunaSpawner" {class: grass}
+  combat: "combat, pathfinding\nProjectile, LineOfSight, Pathfinder" {class: grass}
+  sky: "world/light, world/time\nDayCycle, LightRegistry" {class: grass}
+}
+
+config: "config" {
+  class: group-crystal
+  appconfig: "AppConfig\nworld, map and balance numbers" {class: crystal}
+  tables: "RecipeManager, LootManager\ncrafting and loot tables" {class: crystal}
+}
+
+noise: "infra/noise" {
+  class: group-crystal
+  fastnoise: "FastNoiseLiteAdapter\nbehind the NoiseSource port" {class: crystal}
+}
+
+tools: "src/test/.../tools\n(never run in the build)" {
+  class: group-water
+  capture: "CaptureTool\n--menu, --showcase, --hero" {class: ink}
+  preview: "MapPreviewTool\none PNG per map" {class: ink}
+}
+
+app.entry -> app.orch {class: flow}
+app.orch -> app.loop: "start" {class: flow}
+app.loop -> app.managers: "update(1/60)" {class: flow}
+app.loop -> fx.renderer: "render(alpha)" {class: flow}
+fx.input -> app.orch: "events" {class: flow}
+app.managers -> domain.creatures {class: flow}
+app.managers -> domain.combat {class: flow}
+app.managers -> domain.gen: "new world" {class: flow}
+fx.renderer -> domain.world: "reads" {class: uses}
+fx.renderer -> domain.sky: "reads" {class: uses}
+domain.gen -> noise.fastnoise: "NoiseSourceFactory" {class: uses}
+config.appconfig -> app.managers: "numbers" {class: uses}
+tools.capture -> fx.renderer: "offscreen" {class: uses}
+tools.preview -> domain.gen {class: uses}
