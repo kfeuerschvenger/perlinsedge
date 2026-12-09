@@ -1,66 +1,142 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
+import com.feuerschvenger.perlinsedge.domain.entities.containers.Container;
+import com.feuerschvenger.perlinsedge.domain.entities.items.DropMerger;
 import com.feuerschvenger.perlinsedge.domain.entities.items.DroppedItem;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
-import com.feuerschvenger.perlinsedge.domain.utils.IsometricUtils;
-import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
-import com.feuerschvenger.perlinsedge.ui.view.InventoryPanel;
+import com.feuerschvenger.perlinsedge.domain.entities.items.ItemThrow;
+
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Iterator;
 import java.util.List;
-import java.util.function.Predicate;
+import java.util.Locale;
 
 /**
- * Manages dropped items in the game world, handling pickup mechanics, despawning, and item creation.
+ * Manages dropped items in the game world: the player throwing items out of a container, merging of nearby piles,
+ * pickup and despawning.
+ * Every time is read from the game clock of the {@link GameStateManager}, which stands still while the game is paused.
  */
+@Slf4j
 public class ItemDropManager {
-    // Configuration constants
-    private static final double PICKUP_COOLDOWN_SECONDS = 0.5; // Prevents instant re-pickup
-    private static final double DESPAWN_TIME_SECONDS = 300; // 5 minutes
+    /** Seconds in a minute, to report how long an item lay on the ground. */
+    private static final int SECONDS_PER_MINUTE = 60;
 
-    // Tile validator for drop positions
-    private static final Predicate<Tile> DROP_VALIDATOR =
-            tile -> tile != null && tile.isWalkable();
-
-    // Dependencies
     private final GameStateManager gameState;
-    private final InventoryPanel inventoryPanel;
+    private final Runnable onInventoryChanged;
 
-    public ItemDropManager(GameStateManager gameState, InventoryPanel inventoryPanel) {
+    /**
+     * Creates the manager.
+     *
+     * @param gameState          shared game state
+     * @param onInventoryChanged called after the content of a container changed, so the views are redrawn
+     */
+    public ItemDropManager(GameStateManager gameState, Runnable onInventoryChanged) {
         this.gameState = gameState;
-        this.inventoryPanel = inventoryPanel;
+        this.onInventoryChanged = onInventoryChanged;
     }
 
     /**
-     * Creates a dropped item at a position adjacent to the player.
+     * Throws items out of a slot of a container into the world.
+     * Does nothing when the slot is empty or the player is missing or dead. A thrown stack lands up to two tiles away
+     * in the direction the player faces, see {@link ItemThrow}, and merges into the piles of the same type nearby.
      *
-     * @param item The item to drop
-     * @param player The player dropping the item
+     * @param container  container that holds the stack: the player inventory or an open chest
+     * @param slot       slot of the stack
+     * @param wholeStack true to throw the whole stack, false to throw one item
+     * @return true when something was thrown
      */
-    public void createDroppedItem(Item item, Player player) {
-        // Create a copy of the item to avoid reference issues
-        Item itemCopy = new Item(item.getType(), item.getQuantity());
+    public boolean dropFromSlot(Container container, int slot, boolean wholeStack) {
+        var player = gameState.getPlayer();
+        if (player == null || player.isDead() || container == null) {
+            return false;
+        }
+        var stack = container.getItemAt(slot);
+        if (stack == null || stack.getQuantity() <= 0) {
+            log.debug("DROP: slot {} is empty", slot);
+            return false;
+        }
 
-        int[] dropPos = IsometricUtils.findAdjacentPosition(
-                player.getCurrentTileX(),
-                player.getCurrentTileY(),
-                gameState.getCurrentMap(),
-                DROP_VALIDATOR,
-                IsometricUtils.ALL_DIRECTIONS
-        );
+        int amount = wholeStack ? stack.getQuantity() : 1;
+        if (amount >= stack.getQuantity()) {
+            container.setItemAt(slot, null);
+        } else {
+            stack.removeQuantity(amount);
+            container.noteStackChanged();
+        }
+        throwItem(new Item(stack.getType(), amount), player);
+        onInventoryChanged.run();
+        return true;
+    }
 
-        DroppedItem dropped = new DroppedItem(
-                dropPos[0], dropPos[1],
-                itemCopy,
-                gameState.getGameTime(),
-                DroppedItem.DropSource.PLAYER
-        );
+    /**
+     * Throws an item from the player into the world.
+     *
+     * @param item   the thrown units, it is not stored itself
+     * @param player the thrower, whose tile and facing direction decide where the item lands
+     */
+    public void throwItem(Item item, Player player) {
+        int fromX = player.getCurrentTileX();
+        int fromY = player.getCurrentTileY();
+        int[] landing = ItemThrow.landingTile(gameState.getCurrentMap(), fromX, fromY, player.getDirection());
+        double now = gameState.getGameTime();
 
-        gameState.getDroppedItems().add(dropped);
-        gameState.setLastDropTime(gameState.getGameTime());
-        System.out.printf("Dropped item: %s at (%d, %d)%n",
-                item.getType().getDisplayName(), dropPos[0], dropPos[1]);
+        var remaining = DropMerger.mergeInto(gameState.getDroppedItems(), item.getType(), item.getQuantity(),
+                landing[0], landing[1], now);
+        if (remaining > 0) {
+            gameState.getDroppedItems().add(new DroppedItem(fromX, fromY, landing[0], landing[1],
+                    new Item(item.getType(), remaining), now, DroppedItem.DropSource.PLAYER));
+        }
+        log.debug("DROP: threw {}x {} from ({}, {}) to ({}, {}), {} not merged",
+                item.getQuantity(), item.getDisplayName(), fromX, fromY, landing[0], landing[1], remaining);
+    }
+
+    /**
+     * Drops items on the tile the player stands on, merging them into the piles of the same type nearby. It is where
+     * what the inventory has no room for ends up, so nothing a refund returns is lost.
+     *
+     * @param item   the dropped units, it is not stored itself
+     * @param player the player whose tile receives the pile
+     */
+    public void dropAtFeet(Item item, Player player) {
+        dropAt(item, player.getCurrentTileX(), player.getCurrentTileY());
+    }
+
+    /**
+     * Drops items on a tile, merging them into the piles of the same type nearby.
+     *
+     * @param item the dropped units, it is not stored itself
+     * @param x    tile X
+     * @param y    tile Y
+     */
+    public void dropAt(Item item, int x, int y) {
+        dropAt(item, x, y, DroppedItem.DropSource.PLAYER);
+    }
+
+    /**
+     * Drops what a processing station made on a tile. The pile never despawns and can be picked up at once, and it
+     * merges only into the piles of the stations nearby.
+     *
+     * @param item the dropped units, it is not stored itself
+     * @param x    tile X
+     * @param y    tile Y
+     */
+    public void dropStationOutputAt(Item item, int x, int y) {
+        dropAt(item, x, y, DroppedItem.DropSource.STATION);
+    }
+
+    private void dropAt(Item item, int x, int y, DroppedItem.DropSource source) {
+        if (item == null || item.getQuantity() <= 0) {
+            return;
+        }
+        double now = gameState.getGameTime();
+        var remaining = DropMerger.mergeInto(gameState.getDroppedItems(), source, item.getType(), item.getQuantity(),
+                x, y, now);
+        if (remaining > 0) {
+            gameState.getDroppedItems().add(new DroppedItem(x, y, new Item(item.getType(), remaining), now, source));
+        }
+        onInventoryChanged.run();
     }
 
     /**
@@ -71,30 +147,25 @@ public class ItemDropManager {
         checkItemPickup();
     }
 
-    /**
-     * Updates despawning logic for stale items.
-     */
     private void updateDespawning() {
         double currentTime = gameState.getGameTime();
-        List<DroppedItem> droppedItems = gameState.getDroppedItems();
-        Iterator<DroppedItem> iterator = droppedItems.iterator();
+        Iterator<DroppedItem> iterator = gameState.getDroppedItems().iterator();
 
         while (iterator.hasNext()) {
             DroppedItem item = iterator.next();
 
-            if (shouldDespawn(item, currentTime)) {
+            if (item.isExpired(currentTime)) {
                 iterator.remove();
-                logDespawn(item);
+                logDespawn(item, currentTime);
             }
         }
     }
 
-    /**
-     * Checks for and processes item pickups near the player.
-     */
     private void checkItemPickup() {
-        Player player = getPlayer();
-        if (player == null || player.isDead()) return;
+        var player = gameState.getPlayer();
+        if (player == null || player.isDead()) {
+            return;
+        }
 
         List<DroppedItem> droppedItems = gameState.getDroppedItems();
         Iterator<DroppedItem> iterator = droppedItems.iterator();
@@ -104,71 +175,33 @@ public class ItemDropManager {
         while (iterator.hasNext()) {
             DroppedItem item = iterator.next();
 
-            if (!isPickupValid(playerX, playerY, item)) continue;
-
-            processItemPickup(player, iterator, item);
+            if (item.canBePickedUp(playerX, playerY, gameState.getGameTime())) {
+                processItemPickup(player, iterator, item);
+            }
         }
     }
 
-    /**
-     * Validates if an item can be picked up:
-     * 1. Within pickup range (adjacent tiles)
-     * 2. Past the pickup cooldown period
-     */
-    private boolean isPickupValid(int playerX, int playerY, DroppedItem item) {
-        if (!item.canBePickedUp(playerX, playerY)) return false;
-
-        return (gameState.getGameTime() - gameState.getLastDropTime()) >= PICKUP_COOLDOWN_SECONDS;
-    }
-
-    /**
-     * Attempts to pick up an item and updates game state accordingly.
-     */
     private void processItemPickup(Player player, Iterator<DroppedItem> iterator, DroppedItem item) {
         int quantityPickedUp = player.pickUpItem(item.getItem());
 
-        if (quantityPickedUp <= 0) return;
+        if (quantityPickedUp <= 0) {
+            return;
+        }
 
         if (item.getItem().getQuantity() <= 0) {
-            iterator.remove(); // Removes item if fully picked up
+            iterator.remove();
         }
 
-        inventoryPanel.updateInventoryDisplay();
-        logPickup(item.getItem(), quantityPickedUp);
+        onInventoryChanged.run();
+        log.debug("Picked up {}x {}", quantityPickedUp, item.getItem().getDisplayName());
     }
 
-    /**
-     * Checks if an item should be despawned based on drop time.
-     */
-    private boolean shouldDespawn(DroppedItem item, double currentTime) {
-        return (currentTime - item.getDropTime()) > DESPAWN_TIME_SECONDS;
-    }
-
-    /**
-     * Retrieves the player instance if valid.
-     */
-    private Player getPlayer() {
-        Player player = gameState.getPlayer();
-        if (player == null) {
-            System.err.println("ItemDropManager: Player is null");
+    private void logDespawn(DroppedItem item, double currentTime) {
+        if (log.isDebugEnabled()) {
+            log.debug("Despawned {} (on the ground for {} minutes)",
+                    item.getItem().getType().getDisplayName(),
+                    String.format(Locale.ROOT, "%.1f", item.ageSeconds(currentTime) / SECONDS_PER_MINUTE));
         }
-        return player;
-    }
-
-    /**
-     * Logs successful item pickup.
-     */
-    private void logPickup(Item item, int quantity) {
-        System.out.printf("Picked up %dx %s%n", quantity, item.getType().getDisplayName());
-    }
-
-    /**
-     * Logs item despawn event.
-     */
-    private void logDespawn(DroppedItem item) {
-        System.out.printf("Despawned %s (dropped %.1f minutes ago)%n",
-                item.getItem().getType().getDisplayName(),
-                (gameState.getGameTime() - item.getDropTime()) / 60);
     }
 
 }

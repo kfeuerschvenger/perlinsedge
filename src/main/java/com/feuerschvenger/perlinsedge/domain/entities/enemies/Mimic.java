@@ -1,23 +1,24 @@
 package com.feuerschvenger.perlinsedge.domain.entities.enemies;
 
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
 import com.feuerschvenger.perlinsedge.domain.strategies.MimicAttackStrategy;
 import com.feuerschvenger.perlinsedge.domain.strategies.MimicMovementStrategy;
-import javafx.scene.paint.Color;
+import com.feuerschvenger.perlinsedge.domain.strategies.SpawnSeed;
 
 /**
  * Represents a Mimic enemy that disguises itself as a chest until activated.
- * Mimics remain passive until triggered, then become aggressive toward the player.
+ * Mimics remain passive until triggered, then become aggressive toward the player. A hit wakes a mimic through its
+ * movement strategy, which reacts to being hurt.
  */
 public class Mimic extends Enemy {
     // ==================================================================
     //  Configuration Constants
     // ==================================================================
-    private static final double MAX_HEALTH = 50.0;
+    private static final double MAX_HEALTH = Species.MIMIC.maxHealth();
     private static final double ATTACK_DAMAGE = 20.0;
     private static final double ATTACK_COOLDOWN = 2.0;
 
     private static final double RENDER_OFFSET_Y = -4.0; // Closer to ground for chest-like appearance
-    private static final Color BASE_COLOR = Color.BROWN.darker();
 
     // ==================================================================
     //  Constructor
@@ -30,22 +31,31 @@ public class Mimic extends Enemy {
      * @param startY Initial Y-coordinate (tile position)
      */
     public Mimic(int startX, int startY) {
+        this(startX, startY, new MimicMovementStrategy(SpawnSeed.of(startX, startY)));
+    }
+
+    /** Wires the attack of the mimic to the movement it shares its aggro with. */
+    private Mimic(int startX, int startY, MimicMovementStrategy movement) {
         super(
                 startX,
                 startY,
                 MAX_HEALTH,
                 ATTACK_DAMAGE,
                 ATTACK_COOLDOWN,
-                new MimicMovementStrategy(),
-                new MimicAttackStrategy()
+                movement,
+                new MimicAttackStrategy(movement)
         );
-        this.setColor(BASE_COLOR);
     }
 
     // ==================================================================
     //  Rendering Properties
     // ==================================================================
 
+    /**
+     * Gives the vertical render offset of a mimic.
+     *
+     * @return always the offset that keeps it close to the ground, like a chest
+     */
     @Override
     public double getRenderOffsetY() {
         return RENDER_OFFSET_Y;
@@ -56,14 +66,13 @@ public class Mimic extends Enemy {
     // ==================================================================
 
     /**
-     * Activates the Mimic when discovered by the player.
-     * Triggers aggressive behavior and combat mode.
+     * Gives the species of a mimic.
+     *
+     * @return {@link Species#MIMIC}
      */
-    public void activate() {
-        if (getMovementStrategy() instanceof MimicMovementStrategy mimicMovement) {
-            mimicMovement.setAggroed(true);
-            System.out.println("Mimic activated at (" + getPosX() + ", " + getPosY() + ")");
-        }
+    @Override
+    public Species species() {
+        return Species.MIMIC;
     }
 
 }

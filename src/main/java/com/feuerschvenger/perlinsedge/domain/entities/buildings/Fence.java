@@ -1,17 +1,15 @@
 package com.feuerschvenger.perlinsedge.domain.entities.buildings;
 
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.Color;
+import lombok.Getter;
 
 /**
- * Represents a fence building.
- * Fences are solid obstacles but often visually permeable.
+ * Represents a fence building. A fence is a solid post with a half rail toward each neighbouring fence or gate it
+ * joins, see {@link FenceConnections}. The joined sides are kept on the building, so drawing it is a read.
  */
 public class Fence extends Building {
-
-    // ==================================================================
-    //  Constructor
-    // ==================================================================
+    /** The joined sides as a mask of {@link FenceConnections}, 0 for a lone post. */
+    @Getter
+    private int connections;
 
     /**
      * Creates a new fence at the specified tile position.
@@ -23,44 +21,12 @@ public class Fence extends Building {
         super(tileX, tileY, BuildingType.FENCE, true, true);
     }
 
-    // ==================================================================
-    //  Rendering Methods
-    // ==================================================================
-
     /**
-     * Renders the fence using isometric projection principles.
+     * Sets the joined sides, which {@link FenceConnections#refresh} does whenever a neighbour changes.
      *
-     * @param gc      Graphics context for drawing
-     * @param screenX Screen X-coordinate for tile origin
-     * @param screenY Screen Y-coordinate for tile origin
-     * @param zoom    Current zoom level
+     * @param connections the mask of the joined sides
      */
-    @Override
-    public void draw(GraphicsContext gc, double screenX, double screenY, double zoom) {
-        double postWidth = 10 * zoom;
-        double postHeight = 40 * zoom;
-        double barHeight = 10 * zoom;
-        double totalWidth = 50 * zoom;
-
-        double drawY = screenY - postHeight;
-
-        gc.setFill(Color.DARKGOLDENROD);
-        gc.setStroke(Color.BROWN);
-        gc.setLineWidth(1 * zoom);
-
-        gc.fillRect(screenX - totalWidth / 2, drawY, postWidth, postHeight);
-        gc.strokeRect(screenX - totalWidth / 2, drawY, postWidth, postHeight);
-
-        gc.fillRect(screenX + totalWidth / 2 - postWidth, drawY, postWidth, postHeight);
-        gc.strokeRect(screenX + totalWidth / 2 - postWidth, drawY, postWidth, postHeight);
-
-        double barY = drawY + postHeight * 0.3;
-        gc.fillRect(screenX - totalWidth / 2, barY, totalWidth, barHeight);
-        gc.strokeRect(screenX - totalWidth / 2, barY, totalWidth, barHeight);
-
-        double lowerBarY = drawY + postHeight * 0.7;
-        gc.fillRect(screenX - totalWidth / 2, lowerBarY, totalWidth, barHeight);
-        gc.strokeRect(screenX - totalWidth / 2, lowerBarY, totalWidth, barHeight);
+    public void setConnections(int connections) {
+        this.connections = connections;
     }
-
 }

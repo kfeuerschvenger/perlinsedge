@@ -1,264 +1,169 @@
 package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.config.AppConfig;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Enemy;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Mimic;
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Slime;
-import com.feuerschvenger.perlinsedge.domain.events.IConfigChangeListener;
-import com.feuerschvenger.perlinsedge.domain.events.IMapGenerationListener;
-import com.feuerschvenger.perlinsedge.domain.utils.IsometricUtils;
-import com.feuerschvenger.perlinsedge.domain.world.generation.IMapGenerator;
-import com.feuerschvenger.perlinsedge.domain.world.generation.MapGenerationContext;
-import com.feuerschvenger.perlinsedge.domain.world.generation.MapGeneratorFactory;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Species;
+import com.feuerschvenger.perlinsedge.domain.pathfinding.CreatureOccupancy;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaSpawner;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.FaunaTable;
+import com.feuerschvenger.perlinsedge.domain.world.fauna.KeepOut;
+import com.feuerschvenger.perlinsedge.domain.world.generation.MapGenerator;
+import com.feuerschvenger.perlinsedge.domain.world.generation.MapRequest;
 import com.feuerschvenger.perlinsedge.domain.world.model.MapType;
-import com.feuerschvenger.perlinsedge.domain.world.model.Tile;
 import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
-import com.feuerschvenger.perlinsedge.ui.view.MapConfigPanel;
+import com.feuerschvenger.perlinsedge.infra.noise.FastNoiseLiteAdapter;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
-import java.util.function.Predicate;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Manages map generation, configuration, and enemy spawning.
+ * Manages map generation, configuration, and creature spawning.
  * Handles map creation based on configuration parameters and player position.
  */
-public class MapManager implements IConfigChangeListener, IMapGenerationListener {
-    // Configuration constants
-    private static final int MIN_SPAWN_DISTANCE = 10; // Minimum distance from player for enemy spawn
-    private static final int MIN_WALKABLE_NEIGHBORS = 2; // Minimum adjacent walkable tiles for valid position
-
-    // Tile validator predicate
-    private static final Predicate<Tile> SPAWN_VALIDATOR =
-            tile -> tile != null && tile.isWalkable();
+@Slf4j
+public class MapManager {
+    /** The spawn index of the first creature of a species: nothing of the species spawned before the world starts. */
+    private static final int FIRST_SPAWN = 0;
 
     // Dependencies
     private final GameStateManager gameState;
-    private final MapConfigPanel mapConfigPanel;
-    private final MapGeneratorFactory mapGeneratorFactory;
-
+    /** Generates the maps. */
+    private final MapGenerator mapGenerator;
     // State
-    private MapGenerationContext currentMapContext;
+    @Getter
+    private MapRequest currentRequest;
 
-    public MapManager(GameStateManager gameState, MapConfigPanel mapConfigPanel) {
-        this.gameState = gameState;
-        this.mapConfigPanel = mapConfigPanel;
-        this.mapGeneratorFactory = new MapGeneratorFactory();
+    public MapManager(GameStateManager gameState) {
+        this(gameState, new MapGenerator(FastNoiseLiteAdapter.FACTORY));
     }
 
     /**
-     * Creates a new map generation context with current configuration.
+     * Creates a manager with its own generator, so a test can supply one that fails.
+     *
+     * @param gameState    shared game state
+     * @param mapGenerator generates the maps
+     */
+    MapManager(GameStateManager gameState, MapGenerator mapGenerator) {
+        this.gameState = gameState;
+        this.mapGenerator = mapGenerator;
+    }
+
+    /**
+     * Creates the request of a map of a type, a seed and the size of the world.
      *
      * @param mapType Type of map to generate
-     * @param seed Random seed for generation
-     * @return Configured generation context
+     * @param seed    Random seed for generation
+     * @return the request, whose settings all come from the recipe of the type and nothing from the current map
      */
-    public MapGenerationContext createMapContext(MapType mapType, long seed) {
-        AppConfig.WorldConfig worldConfig = AppConfig.getInstance().world();
-        return new MapGenerationContext(
-                mapType,
-                seed,
-                worldConfig.getHeightNoiseFrequency(),
-                worldConfig.getHeightNoiseOctaves(),
-                worldConfig.getTemperatureNoiseFrequency(),
-                worldConfig.getTemperatureNoiseOctaves(),
-                worldConfig.getMoistureNoiseFrequency(),
-                worldConfig.getMoistureNoiseOctaves(),
-                worldConfig.getStonePatchFrequency(),
-                worldConfig.getStoneThreshold(),
-                worldConfig.getCrystalsPatchFrequency(),
-                worldConfig.getCrystalsThreshold(),
-                worldConfig.getTreeDensity(),
-                worldConfig.getRiverDensity()
-        );
+    public MapRequest createMapRequest(MapType mapType, long seed) {
+        final var world = AppConfig.getInstance().world();
+        return new MapRequest(mapType, seed, world.getWidth(), world.getHeight());
     }
 
     /**
-     * Generates a new map based on the provided context.
+     * Generates a new map for a request.
+     * The request becomes the current one only once the map exists, so a generation that throws leaves the request
+     * that still matches the map on screen.
      *
-     * @param context Map generation parameters
+     * @param request what to generate
      */
-    public void generateNewMap(MapGenerationContext context) {
-        logMapGeneration(context);
-        this.currentMapContext = context;
+    public void generateNewMap(MapRequest request) {
+        logMapGeneration(request);
 
-        IMapGenerator generator = mapGeneratorFactory.createGenerator(context.getMapType());
-        TileMap newMap = generator.generateMap(
-                AppConfig.getInstance().world().getWidth(),
-                AppConfig.getInstance().world().getHeight(),
-                context
-        );
+        final TileMap newMap = mapGenerator.generate(request, MapManager::logPassTime);
 
-        onMapGenerated(newMap, generator);
+        this.currentRequest = request;
+        install(newMap, request.seed());
     }
 
     /**
-     * Callback when map generation completes.
-     * Resets game state and spawns enemies.
+     * Stores a generated map and clears the entities and the hit times of the resources that belonged to the previous
+     * one. Creatures are not spawned here: the caller spawns them once the player has a position on the new map, which
+     * keeps them from being placed twice and from landing next to the player.
      */
-    @Override
-    public void onMapGenerated(TileMap newMap, IMapGenerator generator) {
+    private void install(TileMap newMap, long seed) {
         gameState.setCurrentMap(newMap);
+        gameState.setWorldSeed(seed);
         gameState.setDroppedItems(new ArrayList<>());
-        gameState.setEnemies(new ArrayList<>());
-
-        spawnEnemies();
-        mapConfigPanel.updateValuesFromGenerator(generator);
+        gameState.setCreatures(new ArrayList<>());
+        gameState.getResourceHitTimes().clear();
+        gameState.getDamageNumbers().clear();
     }
 
     /**
-     * Spawns enemies based on configuration settings.
-     * Ensures safe positioning relative to player.
+     * Spawns the monsters and the animals of the map. Every species is placed by the same seeded spawner from the seed
+     * of the world, on tiles of its own habitat, outside the start safe radius around the player and on a tile no
+     * other creature holds, so a world follows from its seed. The animals of the map type are counted by the
+     * {@link FaunaTable}, the monsters by the world configuration.
      */
-    public void spawnEnemies() {
-        List<Enemy> enemies = new ArrayList<>();
-        TileMap map = gameState.getCurrentMap();
-
-        int[] playerPosition = getPlayerPosition();
-        spawnEnemyType(enemies, Slime.class, AppConfig.getInstance().world().getBaseSlimesCount(), playerPosition, map);
-        spawnEnemyType(enemies, Mimic.class, AppConfig.getInstance().world().getBaseMimicsCount(), playerPosition, map);
-
-        gameState.setEnemies(enemies);
-        logSpawnSummary(enemies.size());
-    }
-
-    /**
-     * Spawns multiple enemies of a specific type.
-     */
-    private void spawnEnemyType(List<Enemy> enemies, Class<? extends Enemy> type, int count,
-                                int[] playerPosition, TileMap map) {
-        logSpawnAttempt(type.getSimpleName(), count);
-
-        for (int i = 0; i < count; i++) {
-            int[] position = findSafePosition(playerPosition, map);
-            if (position != null) {
-                enemies.add(createEnemy(type, position[0], position[1]));
-            } else {
-                logSpawnFailure(type.getSimpleName(), i);
-            }
-        }
-    }
-
-    /**
-     * Creates an enemy instance based on type.
-     */
-    private Enemy createEnemy(Class<? extends Enemy> type, int x, int y) {
-        if (type == Slime.class) return new Slime(x, y);
-        if (type == Mimic.class) return new Mimic(x, y);
-        throw new IllegalArgumentException("Unsupported enemy type: " + type);
-    }
-
-    /**
-     * Finds a safe spawn position considering:
-     * - Walkable terrain
-     * - Distance from player
-     * - Sufficient adjacent walkable tiles
-     */
-    private int[] findSafePosition(int[] playerPosition, TileMap map) {
-        Random random = new Random();
-        int maxAttempts = AppConfig.getInstance().world().getMaxPositioningAttempts();
-
-        for (int attempt = 0; attempt < maxAttempts; attempt++) {
-            int x = random.nextInt(map.getWidth());
-            int y = random.nextInt(map.getHeight());
-
-            if (isValidSpawnPosition(x, y, playerPosition, map)) {
-                return new int[]{x, y};
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Validates a potential spawn position.
-     */
-    private boolean isValidSpawnPosition(int x, int y, int[] playerPosition, TileMap map) {
-        Tile tile = map.getTile(x, y);
-        if (tile == null || !tile.isWalkable()) {
-            return false;
+    public void spawnCreatures() {
+        final var map = gameState.getCurrentMap();
+        final var creatures = new ArrayList<Creature>();
+        // Every creature takes a tile of its own: a tile held by one already spawned is never picked again
+        final var spawner = new FaunaSpawner(map, new CreatureOccupancy(), gameState.getWorldSeed());
+        final var keepOut = startKeepOut(map);
+        for (var entry : startingCounts(map).entrySet()) {
+            logSpawnAttempt(entry.getKey().name(), entry.getValue());
+            creatures.addAll(spawner.spawn(entry.getKey(), entry.getValue(), FIRST_SPAWN, keepOut));
         }
 
-        if (isPositionSurrounded(x, y, map)) {
-            return false;
+        gameState.setCreatures(creatures);
+        logSpawnSummary(creatures.size());
+    }
+
+    /**
+     * Counts what each species starts with: the monsters from the world configuration and the animals from the
+     * fauna table of the current map type, both scaled to the area of the map.
+     */
+    private static Map<Species, Integer> startingCounts(TileMap map) {
+        final var world = AppConfig.getInstance().world();
+        final int width = map.getWidth();
+        final int height = map.getHeight();
+        final var counts = new EnumMap<Species, Integer>(Species.class);
+        counts.put(Species.SLIME, world.getSlimesCount(width, height));
+        counts.put(Species.MIMIC, world.getMimicsCount(width, height));
+        counts.put(Species.SKELETON, world.getSkeletonsCount(width, height));
+        for (var species : FaunaTable.animals()) {
+            counts.put(species, FaunaTable.countFor(world.getCurrentMapType(), species, width, height));
         }
+        return counts;
+    }
 
-        if (playerPosition != null) {
-            double distance = Math.hypot(x - playerPosition[0], y - playerPosition[1]);
-            return !(distance < MIN_SPAWN_DISTANCE);
+    /**
+     * Gives the disc around the player in which nothing spawns when a game starts.
+     *
+     * @return the start safe radius around the player, or no disc when there is no player yet
+     */
+    private KeepOut startKeepOut(TileMap map) {
+        final var player = gameState.getPlayer();
+        if (player == null) {
+            return KeepOut.NONE;
         }
-
-        return true;
-    }
-
-    /**
-     * Checks if position has sufficient walkable neighbors.
-     */
-    private boolean isPositionSurrounded(int x, int y, TileMap map) {
-        return IsometricUtils.isPositionSurrounded(
-                x, y, map,
-                SPAWN_VALIDATOR,
-                MIN_WALKABLE_NEIGHBORS,
-                IsometricUtils.CARDINAL_DIRECTIONS
-        );
-    }
-
-    /**
-     * Handles configuration changes from UI.
-     * Regenerates map with new parameters.
-     */
-    @Override
-    public void onMapConfigChanged(MapType mapType, long seed,
-                                   float heightFreq, int heightOctaves,
-                                   float tempFreq, int tempOctaves,
-                                   float moistureFreq, int moistureOctaves,
-                                   float stoneFreq, float stoneThreshold,
-                                   float crystalsFreq, float crystalsThreshold,
-                                   float treeDensity, float riverDensity) {
-        AppConfig.getInstance().world().setCurrentMapType(mapType);
-        generateNewMap(new MapGenerationContext(
-                mapType, seed,
-                heightFreq, heightOctaves,
-                tempFreq, tempOctaves,
-                moistureFreq, moistureOctaves,
-                stoneFreq, stoneThreshold,
-                crystalsFreq, crystalsThreshold,
-                treeDensity, riverDensity
-        ));
-    }
-
-    /**
-     * Retrieves player position if available.
-     */
-    private int[] getPlayerPosition() {
-        Player player = gameState.getPlayer();
-        return (player != null) ? new int[]{player.getCurrentTileX(), player.getCurrentTileY()} : null;
+        final int radius = AppConfig.getInstance().world().getStartSafeRadius(map.getWidth(), map.getHeight());
+        return new KeepOut(player.getCurrentTileX(), player.getCurrentTileY(), radius);
     }
 
     // --- Logging Methods ---
 
-    private void logMapGeneration(MapGenerationContext context) {
-        System.out.printf("Generating %s map with seed %d%n",
-                context.getMapType().name(), context.getSeed());
+    private void logMapGeneration(MapRequest request) {
+        log.info("Generating {} map with seed {}", request.type().name(), request.seed());
     }
 
-    private void logSpawnAttempt(String enemyType, int count) {
-        System.out.printf("Attempting to spawn %d %s enemies%n", count, enemyType);
+    /** Logs how long a generation pass took, for the passes of a map that is taking too long. */
+    private static void logPassTime(String pass, long nanos) {
+        log.debug("Generation pass {} took {} us", pass, TimeUnit.NANOSECONDS.toMicros(nanos));
     }
 
-    private void logSpawnFailure(String enemyType, int index) {
-        System.out.printf("Failed to find position for %s #%d%n", enemyType, index + 1);
+    private void logSpawnAttempt(String speciesName, int count) {
+        log.debug("Attempting to spawn {} {} creatures", count, speciesName);
     }
 
     private void logSpawnSummary(int total) {
-        System.out.printf("Spawned %d total enemies%n", total);
-    }
-
-    // --- Getters ---
-
-    public MapGenerationContext getCurrentMapContext() {
-        return currentMapContext;
+        log.debug("Spawned {} total creatures", total);
     }
 
 }

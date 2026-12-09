@@ -2,12 +2,17 @@ package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.domain.entities.containers.Container;
 import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Manages container interactions including opening/closing containers and item transfers.
  * Supports both bulk quantity transfers and slot-based transfers between containers.
  */
+@Getter
+@Slf4j
 public class ContainerManager {
+
     private Container openContainer; // Currently active container in UI
 
     public ContainerManager() {
@@ -20,12 +25,12 @@ public class ContainerManager {
      */
     public void openContainer(Container container) {
         if (container == null) {
-            logError("Cannot open null container");
+            log.warn("Cannot open null container");
             return;
         }
 
         openContainer = container;
-        logAction("Opened container: " + container.getClass().getSimpleName());
+        log.debug("Opened container: {}", container.getClass().getSimpleName());
     }
 
     /**
@@ -33,7 +38,7 @@ public class ContainerManager {
      */
     public void closeContainer() {
         if (openContainer != null) {
-            logAction("Closed container: " + openContainer.getClass().getSimpleName());
+            log.debug("Closed container: {}", openContainer.getClass().getSimpleName());
             openContainer = null;
         }
     }
@@ -46,15 +51,7 @@ public class ContainerManager {
         return openContainer != null;
     }
 
-    /**
-     * Retrieves the currently open container.
-     * @return Open container instance or null if none
-     */
-    public Container getOpenContainer() {
-        return openContainer;
-    }
-
-    /**
+	/**
      * Transfers items between specific slots in two containers.
      * Handles moving to empty slots, stacking, and swapping items.
      *
@@ -71,15 +68,15 @@ public class ContainerManager {
             return;
         }
 
-        Item sourceItem = source.getItemAt(sourceSlot);
-        Item destItem = destination.getItemAt(destinationSlot);
+        var sourceItem = source.getItemAt(sourceSlot);
+        var destItem = destination.getItemAt(destinationSlot);
 
         logTransferOperation(sourceItem, sourceSlot, destItem, destinationSlot);
 
         if (destItem == null) {
             moveToEmptySlot(source, sourceSlot, destination, destinationSlot, sourceItem);
         } else if (canStack(sourceItem, destItem)) {
-            stackItems(source, sourceSlot, sourceItem, destItem);
+            stackItems(source, sourceSlot, destination, sourceItem, destItem);
         } else {
             swapItems(source, sourceSlot, destination, destinationSlot, sourceItem, destItem);
         }
@@ -93,25 +90,27 @@ public class ContainerManager {
                                  Item sourceItem) {
         destination.setItemAt(destinationSlot, sourceItem);
         source.setItemAt(sourceSlot, null);
-        logAction("Moved to empty slot");
+        log.debug("Moved to empty slot");
     }
 
     /**
      * Stacks items between slots when possible.
      */
-    private void stackItems(Container source, int sourceSlot, Item sourceItem, Item destItem) {
+    private void stackItems(Container source, int sourceSlot, Container destination, Item sourceItem, Item destItem) {
         int maxStack = destItem.getMaxStackSize();
         int availableSpace = maxStack - destItem.getQuantity();
         int transferAmount = Math.min(availableSpace, sourceItem.getQuantity());
 
         destItem.addQuantity(transferAmount);
         sourceItem.removeQuantity(transferAmount);
+        destination.noteStackChanged();
+        source.noteStackChanged();
 
         if (sourceItem.getQuantity() <= 0) {
             source.setItemAt(sourceSlot, null);
-            logAction("Cleared source slot after stacking");
+            log.debug("Cleared source slot after stacking");
         }
-        logAction("Stacked " + transferAmount + " items");
+        log.debug("Stacked {} items", transferAmount);
     }
 
     /**
@@ -122,7 +121,7 @@ public class ContainerManager {
                            Item sourceItem, Item destItem) {
         source.setItemAt(sourceSlot, destItem);
         destination.setItemAt(destinationSlot, sourceItem);
-        logAction("Swapped items");
+        log.debug("Swapped items");
     }
 
     /**
@@ -131,17 +130,17 @@ public class ContainerManager {
      */
     private boolean validateSlotTransferParameters(Container source, int sourceSlot, Container destination, Item item) {
         if (source == null || destination == null) {
-            logError("Slot transfer failed: Null container(s)");
+            log.warn("Slot transfer failed: Null container(s)");
             return false;
         }
 
-        Item sourceItem = source.getItemAt(sourceSlot);
+        var sourceItem = source.getItemAt(sourceSlot);
         if (sourceItem == null) {
-            logError("Slot transfer failed: Empty source slot");
+            log.warn("Slot transfer failed: Empty source slot");
             return false;
         }
         if (sourceItem.getType() != item.getType()) {
-            logError("Slot transfer failed: Item type mismatch");
+            log.warn("Slot transfer failed: Item type mismatch");
             return false;
         }
         return true;
@@ -151,7 +150,7 @@ public class ContainerManager {
      * Checks if two items can be stacked.
      * @return true if same type and destination has stack space
      */
-    private boolean canStack(Item sourceItem, Item destItem) {
+    private static boolean canStack(Item sourceItem, Item destItem) {
         return sourceItem.getType() == destItem.getType() &&
                 destItem.getQuantity() < destItem.getMaxStackSize();
     }
@@ -161,26 +160,15 @@ public class ContainerManager {
      */
     private void logTransferOperation(Item sourceItem, int sourceSlot,
                                       Item destItem, int destSlot) {
-        System.out.printf("TRANSFER OP: %s x%d (Slot %d) -> %s (Slot %d)%n",
+        if (!log.isDebugEnabled()) {
+            return;
+        }
+        log.debug("TRANSFER OP: {} x{} (Slot {}) -> {} (Slot {})",
                 sourceItem.getDisplayName(),
                 sourceItem.getQuantity(),
                 sourceSlot,
                 destItem != null ? destItem.getDisplayName() + " x" + destItem.getQuantity() : "Empty",
                 destSlot);
-    }
-
-    /**
-     * Logs an action message.
-     */
-    private void logAction(String message) {
-        System.out.println("ContainerManager: " + message);
-    }
-
-    /**
-     * Logs an error message.
-     */
-    private void logError(String message) {
-        System.err.println("ContainerManager ERROR: " + message);
     }
 
 }

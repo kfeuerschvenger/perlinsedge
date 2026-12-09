@@ -1,190 +1,68 @@
 package com.feuerschvenger.perlinsedge.domain.entities.enemies;
 
-import com.feuerschvenger.perlinsedge.domain.entities.Entity;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
-import com.feuerschvenger.perlinsedge.domain.strategies.EnemyAttackStrategy;
-import com.feuerschvenger.perlinsedge.domain.strategies.EnemyMovementStrategy;
-import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
-import javafx.scene.paint.Color;
+import com.feuerschvenger.perlinsedge.domain.entities.Faction;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.AttackProfile;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureBody;
+import com.feuerschvenger.perlinsedge.domain.strategies.CreatureAttackStrategy;
+import com.feuerschvenger.perlinsedge.domain.strategies.CreatureMovementStrategy;
 
 /**
- * Abstract base class for all enemy entities in the game.
- * Implements the Strategy pattern for customizable movement and attack behaviors.
- * Manages core enemy state including combat cooldowns and visual representation.
+ * The branch of hostile creatures: the monsters. It adds nothing to {@link Creature} but the answer to whether the
+ * creature is hostile, so code that means "monster" keeps asking for an enemy.
  */
-public abstract class Enemy extends Entity {
-    // ==================================================================
-    //  Configuration Defaults
-    // ==================================================================
-    private static final Color DEFAULT_ENEMY_COLOR = Color.MAGENTA;
-
-    // ==================================================================
-    //  Instance Properties
-    // ==================================================================
-    protected Color color;
-    protected double attackDamage;
-    protected double attackCooldown;
-    protected double attackTimer;
-    protected final EnemyMovementStrategy movementStrategy;
-    protected final EnemyAttackStrategy attackStrategy;
-
-    // ==================================================================
-    //  Constructor
-    // ==================================================================
+public abstract class Enemy extends Creature {
 
     /**
      * Creates a new enemy instance.
      *
-     * @param startX            Initial x-coordinate (tile position)
-     * @param startY            Initial y-coordinate (tile position)
-     * @param maxHealth         Maximum health points
-     * @param attackDamage      Base damage per attack
-     * @param attackCooldown    Time between attacks (seconds)
-     * @param movementStrategy  Movement behavior implementation
-     * @param attackStrategy    Attack behavior implementation
+     * @param startX           initial x-coordinate (tile position)
+     * @param startY           initial y-coordinate (tile position)
+     * @param maxHealth        maximum health points
+     * @param attackDamage     base damage per attack
+     * @param attackCooldown   time between attacks (seconds)
+     * @param movementStrategy movement behavior implementation
+     * @param attackStrategy   attack behavior implementation
      */
-    public Enemy(int startX, int startY, double maxHealth,
-                 double attackDamage, double attackCooldown,
-                 EnemyMovementStrategy movementStrategy,
-                 EnemyAttackStrategy attackStrategy) {
-        super(startX, startY, maxHealth);
-        this.attackDamage = attackDamage;
-        this.attackCooldown = attackCooldown;
-        this.attackTimer = 0.0;
-        this.movementStrategy = movementStrategy;
-        this.attackStrategy = attackStrategy;
-        this.color = DEFAULT_ENEMY_COLOR;
+    protected Enemy(int startX, int startY, double maxHealth, double attackDamage, double attackCooldown,
+                    CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy) {
+        super(startX, startY, maxHealth, attackDamage, attackCooldown, movementStrategy, attackStrategy);
     }
 
-    // ==================================================================
-    //  Core Game Loop Methods
-    // ==================================================================
-
     /**
-     * Updates enemy state including movement, attack, and cooldowns.
-     * Delegates behavior to configured strategies.
+     * Creates a new enemy instance with a body of its own.
      *
-     * @param deltaTime Time since last update (seconds)
-     * @param map       Current game map
-     * @param player    Player instance
+     * @param startX           initial x-coordinate (tile position)
+     * @param startY           initial y-coordinate (tile position)
+     * @param maxHealth        maximum health points
+     * @param attack           base damage and time between attacks
+     * @param movementStrategy movement behavior implementation
+     * @param attackStrategy   attack behavior implementation
+     * @param body             the body of the enemy
      */
-    public void update(double deltaTime, TileMap map, Player player) {
-        updateAttackCooldown(deltaTime);
-        movementStrategy.updateMovement(this, deltaTime, map, player);
-        attackStrategy.updateAttack(this, deltaTime, player);
+    protected Enemy(int startX, int startY, double maxHealth, AttackProfile attack,
+                    CreatureMovementStrategy movementStrategy, CreatureAttackStrategy attackStrategy,
+                    CreatureBody body) {
+        super(startX, startY, maxHealth, attack, movementStrategy, attackStrategy, body);
     }
 
-    // ==================================================================
-    //  Combat Management
-    // ==================================================================
-
     /**
-     * Determines if this enemy can currently attack the player.
+     * Enemies are hostile.
      *
-     * @param player Player instance to evaluate
-     * @return True if attack conditions are satisfied
+     * @return always true
      */
-    public boolean canAttack(Player player) {
-        return attackStrategy.canAttack(this, player);
+    @Override
+    public boolean isHostile() {
+        return true;
     }
 
     /**
-     * Updates the attack cooldown timer.
+     * Enemies fight for the monsters.
      *
-     * @param deltaTime Time since last update (seconds)
+     * @return always {@link Faction#MONSTER}
      */
-    public void updateAttackCooldown(double deltaTime) {
-        attackTimer = Math.max(0, attackTimer - deltaTime);
+    @Override
+    public Faction faction() {
+        return Faction.MONSTER;
     }
-
-    /**
-     * Checks if attack cooldown has expired.
-     *
-     * @return True if enemy can perform an attack
-     */
-    public boolean isReadyToAttack() {
-        return attackTimer <= 0;
-    }
-
-    /**
-     * Resets attack cooldown to maximum value.
-     */
-    public void resetAttackCooldown() {
-        attackTimer = attackCooldown;
-    }
-
-    // ==================================================================
-    //  Accessors
-    // ==================================================================
-
-    /** @return Visual representation color */
-    public Color getColor() {
-        return color;
-    }
-
-    /** @return Base damage per attack */
-    public double getAttackDamage() {
-        return attackDamage;
-    }
-
-    /** @return Time between attacks (seconds) */
-    public double getAttackCooldown() {
-        return attackCooldown;
-    }
-
-    /** @return Remaining attack cooldown time (seconds) */
-    public double getAttackTimer() {
-        return attackTimer;
-    }
-
-    /** @return Configured movement strategy */
-    public EnemyMovementStrategy getMovementStrategy() {
-        return movementStrategy;
-    }
-
-    /** @return Configured attack strategy */
-    public EnemyAttackStrategy getAttackStrategy() {
-        return attackStrategy;
-    }
-
-    // ==================================================================
-    //  Mutators
-    // ==================================================================
-
-    /**
-     * Sets the visual representation color.
-     *
-     * @param color New color value
-     */
-    public void setColor(Color color) {
-        this.color = color;
-    }
-
-    /**
-     * Sets base damage per attack.
-     *
-     * @param attackDamage New damage value
-     */
-    public void setAttackDamage(double attackDamage) {
-        this.attackDamage = attackDamage;
-    }
-
-    /**
-     * Sets time between attacks.
-     *
-     * @param attackCooldown New cooldown duration (seconds)
-     */
-    public void setAttackCooldown(double attackCooldown) {
-        this.attackCooldown = attackCooldown;
-    }
-
-    /**
-     * Directly sets attack cooldown timer.
-     *
-     * @param attackTimer New cooldown value (seconds)
-     */
-    protected void setAttackTimer(double attackTimer) {
-        this.attackTimer = attackTimer;
-    }
-
 }

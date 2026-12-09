@@ -13,8 +13,10 @@ import java.util.function.Predicate;
 public final class IsometricUtils {
 
     // Direction constants for cardinal and diagonal movements
-    public static final int[][] CARDINAL_DIRECTIONS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
-    public static final int[][] ALL_DIRECTIONS = {
+    /** Divisor of the isometric projection: a screen offset splits into the two tile axes, each taking half of the sum or the difference. */
+    private static final double ISO_AXIS_DIVISOR = 2;
+    private static final int[][] CARDINAL_DIRECTIONS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    private static final int[][] ALL_DIRECTIONS = {
             {0, 1}, {1, 0}, {0, -1}, {-1, 0},
             {1, 1}, {1, -1}, {-1, 1}, {-1, -1}
     };
@@ -22,40 +24,35 @@ public final class IsometricUtils {
     // Private constructor to prevent instantiation
     private IsometricUtils() {}
 
+    /**
+     * Gives the four cardinal offsets as [dx, dy] pairs.
+     *
+     * @return a fresh copy, so a caller cannot change the shared table
+     */
+    public static int[][] cardinalDirections() {
+        return copyOf(CARDINAL_DIRECTIONS);
+    }
+
+    /**
+     * Gives the eight offsets around a tile, cardinal first and then diagonal, as [dx, dy] pairs.
+     *
+     * @return a fresh copy, so a caller cannot change the shared table
+     */
+    public static int[][] allDirections() {
+        return copyOf(ALL_DIRECTIONS);
+    }
+
+    private static int[][] copyOf(int[][] directions) {
+        final var copy = new int[directions.length][];
+        for (var i = 0; i < directions.length; i++) {
+            copy[i] = directions[i].clone();
+        }
+        return copy;
+    }
+
     // ==================================================================
     //  Coordinate Transformation Methods
     // ==================================================================
-
-    /**
-     * Converts screen coordinates to isometric tile coordinates.
-     *
-     * @param screenX        Screen X coordinate
-     * @param screenY        Screen Y coordinate
-     * @param cameraX        Camera X position
-     * @param cameraY        Camera Y position
-     * @param zoom           Current zoom level
-     * @param halfTileWidth  Half tile width (unzoomed)
-     * @param halfTileHeight Half tile height (unzoomed)
-     * @return Array containing integer tile coordinates [tileX, tileY]
-     */
-    public static int[] screenToTile(double screenX, double screenY,
-                                     double cameraX, double cameraY,
-                                     double zoom,
-                                     double halfTileWidth, double halfTileHeight) {
-        // Convert to world coordinates relative to camera
-        double worldX = screenX - cameraX;
-        double worldY = screenY - cameraY;
-
-        // Apply zoom scaling
-        double scaledHalfWidth = halfTileWidth * zoom;
-        double scaledHalfHeight = halfTileHeight * zoom;
-
-        // Perform isometric transformation
-        int tileX = (int) Math.floor((worldX / scaledHalfWidth + worldY / scaledHalfHeight) / 2);
-        int tileY = (int) Math.floor((worldY / scaledHalfHeight - worldX / scaledHalfWidth) / 2);
-
-        return new int[]{tileX, tileY};
-    }
 
     /**
      * Converts screen coordinates to fractional isometric tile coordinates.
@@ -83,8 +80,8 @@ public final class IsometricUtils {
         double scaledHalfHeight = halfTileHeight * zoom;
 
         // Perform precise isometric transformation
-        double tileX = (worldX / scaledHalfWidth + worldY / scaledHalfHeight) / 2;
-        double tileY = (worldY / scaledHalfHeight - worldX / scaledHalfWidth) / 2;
+        double tileX = (worldX / scaledHalfWidth + worldY / scaledHalfHeight) / ISO_AXIS_DIVISOR;
+        double tileY = (worldY / scaledHalfHeight - worldX / scaledHalfWidth) / ISO_AXIS_DIVISOR;
 
         return new double[]{tileX, tileY};
     }
@@ -116,98 +113,6 @@ public final class IsometricUtils {
         return new double[]{screenX, screenY};
     }
 
-    /**
-     * Converts screen coordinates to isometric tile coordinates with edge adjustment.
-     * Provides more accurate tile selection near tile edges.
-     *
-     * @param screenX           Screen X coordinate
-     * @param screenY           Screen Y coordinate
-     * @param cameraX           Camera X position
-     * @param cameraY           Camera Y position
-     * @param zoom              Current zoom level
-     * @param halfTileWidth     Half tile width (unzoomed)
-     * @param halfTileHeight    Half tile height (unzoomed)
-     * @param edgeTolerancePixels Edge tolerance in pixels
-     * @return Array containing adjusted tile coordinates [tileX, tileY]
-     */
-    public static int[] screenToTileAdjusted(double screenX, double screenY,
-                                             double cameraX, double cameraY,
-                                             double zoom,
-                                             double halfTileWidth, double halfTileHeight,
-                                             double edgeTolerancePixels) {
-        // Get base tile coordinates
-        int[] baseTile = screenToTile(screenX, screenY, cameraX, cameraY, zoom, halfTileWidth, halfTileHeight);
-
-        // Calculate scaled dimensions
-        double scaledHalfWidth = halfTileWidth * zoom;
-        double scaledHalfHeight = halfTileHeight * zoom;
-
-        // Calculate tile center position
-        double tileCenterX = (baseTile[0] - baseTile[1]) * scaledHalfWidth + cameraX;
-        double tileCenterY = (baseTile[0] + baseTile[1]) * scaledHalfHeight + cameraY;
-
-        // Calculate click offset from tile center
-        double offsetX = screenX - tileCenterX;
-        double offsetY = screenY - (tileCenterY + scaledHalfHeight);
-
-        // Apply zoom-adjusted tolerance
-        double tolerance = edgeTolerancePixels * zoom;
-
-        // Adjust for edge regions
-        return adjustTileForEdgeRegions(
-                baseTile[0], baseTile[1],
-                offsetX, offsetY,
-                scaledHalfWidth, scaledHalfHeight,
-                tolerance
-        );
-    }
-
-    // ==================================================================
-    //  Position Adjustment Methods
-    // ==================================================================
-
-    /**
-     * Adjusts tile coordinates based on click position relative to edge regions.
-     *
-     * @param baseX       Base tile X coordinate
-     * @param baseY       Base tile Y coordinate
-     * @param offsetX     Click X offset from tile center
-     * @param offsetY     Click Y offset from tile center
-     * @param halfWidth   Scaled half tile width
-     * @param halfHeight  Scaled half tile height
-     * @param tolerance   Edge tolerance value
-     * @return Adjusted tile coordinates [tileX, tileY]
-     */
-    private static int[] adjustTileForEdgeRegions(int baseX, int baseY,
-                                                  double offsetX, double offsetY,
-                                                  double halfWidth, double halfHeight,
-                                                  double tolerance) {
-        // Calculate boundary thresholds
-        double topThreshold = -halfHeight + tolerance;
-        double bottomThreshold = halfHeight - tolerance;
-        double leftThreshold = -halfWidth + tolerance;
-        double rightThreshold = halfWidth - tolerance;
-
-        // Top edge region (closer to tile above)
-        boolean inTopRegion = offsetY < topThreshold && Math.abs(offsetX) < halfWidth - tolerance;
-        if (inTopRegion) return new int[]{baseX, baseY - 1};
-
-        // Bottom edge region (closer to tile below)
-        boolean inBottomRegion = offsetY > bottomThreshold && Math.abs(offsetX) < halfWidth - tolerance;
-        if (inBottomRegion) return new int[]{baseX, baseY + 1};
-
-        // Left edge region (closer to left tile)
-        boolean inLeftRegion = offsetX < leftThreshold && Math.abs(offsetY) < halfHeight - tolerance;
-        if (inLeftRegion) return new int[]{baseX - 1, baseY};
-
-        // Right edge region (closer to right tile)
-        boolean inRightRegion = offsetX > rightThreshold && Math.abs(offsetY) < halfHeight - tolerance;
-        if (inRightRegion) return new int[]{baseX + 1, baseY};
-
-        // Default to base tile if not near edges
-        return new int[]{baseX, baseY};
-    }
-
     // ==================================================================
     //  Position Validation and Search Methods
     // ==================================================================
@@ -231,7 +136,7 @@ public final class IsometricUtils {
             int newY = y + direction[1];
 
             if (isWithinMapBounds(newX, newY, map)) {
-                Tile tile = map.getTile(newX, newY);
+                var tile = map.getTile(newX, newY);
                 if (validator.test(tile)) {
                     return new int[]{newX, newY};
                 }
@@ -257,22 +162,20 @@ public final class IsometricUtils {
                                                Predicate<Tile> validator,
                                                int minNeighbors,
                                                int[][] directions) {
-        int validCount = 0;
+        var validCount = 0;
 
         for (int[] direction : directions) {
             int neighborX = x + direction[0];
             int neighborY = y + direction[1];
 
-            if (isWithinMapBounds(neighborX, neighborY, map)) {
-                Tile neighbor = map.getTile(neighborX, neighborY);
-                if (validator.test(neighbor)) {
-                    validCount++;
+            if (!isWithinMapBounds(neighborX, neighborY, map) || !validator.test(map.getTile(neighborX, neighborY))) {
+                continue;
+            }
+            validCount++;
 
-                    // Early exit if minimum neighbors reached
-                    if (validCount >= minNeighbors) {
-                        return false;
-                    }
-                }
+            // Early exit if minimum neighbors reached
+            if (validCount >= minNeighbors) {
+                return false;
             }
         }
 

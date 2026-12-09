@@ -2,127 +2,84 @@ package com.feuerschvenger.perlinsedge.app.managers;
 
 import com.feuerschvenger.perlinsedge.domain.crafting.Recipe;
 import com.feuerschvenger.perlinsedge.domain.entities.Player;
-import com.feuerschvenger.perlinsedge.domain.entities.items.Item;
-import com.feuerschvenger.perlinsedge.ui.view.InventoryPanel;
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.function.Consumer;
 
 /**
- * Manages player inventory operations including crafting and UI synchronization.
- * Handles recipe validation, resource consumption, and inventory updates.
+ * Crafts from the player inventory.
+ * A craft either happens completely, consuming the ingredients and adding the result, or changes nothing and tells
+ * the player why with a short hint.
  */
+@Slf4j
 public class InventoryManager {
-    // Dependencies
+    /** Hint shown when the inventory lacks an ingredient. */
+    private static final String MISSING_INGREDIENTS_HINT = "Missing ingredients";
+    /** Hint shown when the result would not fit into the inventory. */
+    private static final String NO_ROOM_HINT = "Inventory full";
+    /** Hint shown when a recipe belongs to another place of crafting than the one open. */
+    private static final String WRONG_STATION_HINT = "Craft this at the ";
+
     private final GameStateManager gameState;
-    private final InventoryPanel inventoryPanel;
+    private final Runnable onInventoryChanged;
+    private final Consumer<String> hint;
 
     /**
-     * Initializes inventory manager with required dependencies.
+     * Creates the manager.
      *
-     * @param gameState Provides access to player state
-     * @param inventoryPanel UI component to update after operations
+     * @param gameState          player state access
+     * @param onInventoryChanged called after a craft changed the inventory, so the views are redrawn
+     * @param hint               shows a short message to the player when a craft is refused
      */
-    public InventoryManager(GameStateManager gameState, InventoryPanel inventoryPanel) {
+    public InventoryManager(GameStateManager gameState, Runnable onInventoryChanged, Consumer<String> hint) {
         this.gameState = gameState;
-        this.inventoryPanel = inventoryPanel;
+        this.onInventoryChanged = onInventoryChanged;
+        this.hint = hint;
     }
 
     /**
      * Attempts to craft an item based on the specified recipe.
-     * Validates resources, consumes materials, and updates UI on success.
+     * The recipe must belong to the place of crafting that is open, the inventory or a station the player clicked.
+     * Validates the ingredients and the room for the result, consumes the ingredients and adds the result.
      *
-     * @param recipe Recipe to craft (must not be null)
+     * @param recipe Recipe to craft, ignored when null
+     * @return true when the craft happened
      */
-    public void handleCraftRecipe(Recipe recipe) {
+    public boolean handleCraftRecipe(Recipe recipe) {
         if (recipe == null) {
-            logError("Cannot craft: Recipe is null");
-            return;
+            log.warn("Cannot craft: Recipe is null");
+            return false;
         }
 
-        Player player = getPlayer();
-        if (player == null) return;
-
-        if (!canCraft(player, recipe)) {
-            logCraftFailure(recipe);
-            return;
-        }
-
-        executeCrafting(player, recipe);
-        updateInventoryDisplay();
-    }
-
-    /**
-     * Removes a specific item instance from the player's inventory.
-     *
-     * @param item The exact item instance to remove (by reference equality)
-     */
-    public void removeItemFromPlayerInventory(Item item) {
-        Player player = getPlayer();
-        if (player == null) return;
-
-        for (int i = 0; i < player.getCapacity(); i++) {
-            if (player.getItemAt(i) == item) { // Reference comparison
-                player.setItemAt(i, null);
-                updateInventoryDisplay();
-                return;
-            }
-        }
-    }
-
-    /**
-     * Checks if player can craft the recipe.
-     * @return true if player has sufficient resources, false otherwise
-     */
-    private boolean canCraft(Player player, Recipe recipe) {
-        return player.canCraft(recipe);
-    }
-
-    /**
-     * Executes the crafting process:
-     * 1. Consumes required resources
-     * 2. Adds crafted item to inventory
-     */
-    private void executeCrafting(Player player, Recipe recipe) {
-        player.craftItem(recipe);
-        logCraftSuccess(recipe);
-    }
-
-    /**
-     * Refreshes the inventory UI display.
-     */
-    private void updateInventoryDisplay() {
-        inventoryPanel.updateInventoryDisplay();
-    }
-
-    /**
-     * Retrieves the current player instance.
-     * @return Player instance or null if unavailable
-     */
-    private Player getPlayer() {
-        Player player = gameState.getPlayer();
+        var player = gameState.getPlayer();
         if (player == null) {
-            logError("Crafting failed: Player is null");
+            log.warn("Crafting failed: Player is null");
+            return false;
         }
-        return player;
-    }
+        if (player.isDead()) {
+            return false;
+        }
 
-    /**
-     * Logs a successful crafting operation.
-     */
-    private void logCraftSuccess(Recipe recipe) {
-        System.out.println("Crafted: " + recipe.getName());
-    }
+        if (recipe.getStation() != gameState.getCraftingStation()) {
+            log.debug("CRAFT refused: {} is crafted at the {}", recipe.getName(), recipe.getStation());
+            hint.accept(WRONG_STATION_HINT + recipe.getStation().getDisplayName());
+            return false;
+        }
 
-    /**
-     * Logs a failed crafting attempt.
-     */
-    private void logCraftFailure(Recipe recipe) {
-        System.out.println("Craft failed: Insufficient materials for " + recipe.getName());
-    }
+        if (!player.canCraft(recipe)) {
+            log.debug("CRAFT refused: missing ingredients for {}", recipe.getName());
+            hint.accept(MISSING_INGREDIENTS_HINT);
+            return false;
+        }
+        if (!player.craftItem(recipe)) {
+            log.debug("CRAFT refused: no room for the output of {}", recipe.getName());
+            hint.accept(NO_ROOM_HINT);
+            return false;
+        }
 
-    /**
-     * Logs an error message.
-     */
-    private void logError(String message) {
-        System.err.println("InventoryManager: " + message);
+        log.debug("CRAFT done: {}", recipe.getName());
+        onInventoryChanged.run();
+        return true;
     }
 
 }

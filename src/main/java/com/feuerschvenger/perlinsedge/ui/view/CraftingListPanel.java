@@ -1,58 +1,37 @@
 package com.feuerschvenger.perlinsedge.ui.view;
 
 import com.feuerschvenger.perlinsedge.domain.crafting.Recipe;
-import com.feuerschvenger.perlinsedge.domain.entities.items.ItemType;
-import com.feuerschvenger.perlinsedge.infra.fx.graphics.helpers.FxItemDrawingHelper;
-import com.feuerschvenger.perlinsedge.infra.fx.utils.SpriteManager;
-import javafx.geometry.Insets;
+import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Displays a scrollable list of craftable recipes with selection capability.
  * Allows users to select recipes and initiate crafting through a dedicated button.
  */
 public class CraftingListPanel extends VBox {
-    // UI styling constants
-    private static final Color PANEL_BG_COLOR = Color.rgb(0, 0, 0, 0.7);
-    private static final Color LIST_BG_COLOR = Color.rgb(40, 40, 40, 0.95);
-    private static final Color CELL_BG_COLOR = Color.rgb(60, 60, 60, 0.8);
-    private static final Color CELL_HOVER_COLOR = CELL_BG_COLOR;
-    private static final Color CELL_SELECTED_BORDER = Color.LIGHTBLUE;
-    private static final Color TEXT_COLOR = Color.WHITE;
-    private static final Color EMPTY_TEXT_COLOR = Color.LIGHTGRAY;
-    private static final Color LIST_BORDER_COLOR = Color.rgb(100, 100, 100);
-
-    // Layout constants
-    private static final int PANEL_PADDING = 15;
+    // Layout constants; the colours, fonts and backgrounds come from the theme
     private static final int PANEL_SPACING = 10;
     private static final int LIST_SPACING = 5;
-    private static final int LIST_PADDING = 5;
-    private static final int LIST_CORNER_RADIUS = 5;
-    private static final int CELL_PADDING = 3;
-    private static final int CELL_CORNER_RADIUS = 3;
-    private static final int SCROLL_PANE_HEIGHT = 250;
-    private static final int ITEM_IMAGE_SIZE = 24;
+    private static final int SCROLL_PANE_HEIGHT = 130;
+    private static final int ITEM_IMAGE_SIZE = 32;
+    private static final int PANEL_PREF_WIDTH = 200;
+    private static final int PANEL_MIN_WIDTH = 150;
+    private static final int PANEL_MAX_WIDTH = 250;
 
-    // Text styling constants
-    private static final String FONT_FAMILY = "Arial";
-    private static final Font TITLE_FONT = Font.font(FONT_FAMILY, FontWeight.BOLD, 18);
-    private static final Font NAME_FONT = Font.font(FONT_FAMILY, 14);
-    private static final Font BUTTON_FONT = Font.font(FONT_FAMILY, FontWeight.BOLD, 16);
     private static final String TITLE_TEXT = "Crafting Recipes";
     private static final String EMPTY_LIST_TEXT = "No crafting recipes available";
     private static final String CRAFT_BUTTON_TEXT = "Craft";
@@ -63,6 +42,9 @@ public class CraftingListPanel extends VBox {
 
     // State management
     private Recipe selectedRecipe;
+    /** One cell per recipe, in the order the recipes were given. */
+    private final List<CraftableItemCell> cells = new ArrayList<>();
+    private Predicate<Recipe> canCraft = recipe -> true;
 
     // Event callbacks
     private Consumer<Recipe> onRecipeSelected;
@@ -82,14 +64,11 @@ public class CraftingListPanel extends VBox {
      */
     private void configurePanelLayout() {
         setAlignment(Pos.TOP_LEFT);
-        setPadding(new Insets(PANEL_PADDING));
+        getStyleClass().add(UiTheme.PANEL);
         setSpacing(PANEL_SPACING);
-        setBackground(new Background(new BackgroundFill(
-                PANEL_BG_COLOR, new CornerRadii(LIST_CORNER_RADIUS), Insets.EMPTY
-        )));
-        setPrefWidth(200);
-        setMinWidth(150);
-        setMaxWidth(250);
+        setPrefWidth(PANEL_PREF_WIDTH);
+        setMinWidth(PANEL_MIN_WIDTH);
+        setMaxWidth(PANEL_MAX_WIDTH);
     }
 
     /**
@@ -104,8 +83,8 @@ public class CraftingListPanel extends VBox {
      * Assembles all components into the main panel.
      */
     private void assemblePanel() {
-        Label title = createTitleLabel();
-        ScrollPane scrollPane = createScrollPane();
+        var title = createTitleLabel();
+        var scrollPane = createScrollPane();
 
         getChildren().addAll(title, scrollPane, craftButton);
     }
@@ -113,17 +92,10 @@ public class CraftingListPanel extends VBox {
     /**
      * Creates the recipes container with consistent styling.
      */
-    private VBox createRecipesContainer() {
-        VBox container = new VBox(LIST_SPACING);
+    private static VBox createRecipesContainer() {
+        var container = new VBox(LIST_SPACING);
         container.setAlignment(Pos.TOP_LEFT);
-        container.setPadding(new Insets(LIST_PADDING));
-        container.setBackground(new Background(new BackgroundFill(
-                LIST_BG_COLOR, new CornerRadii(LIST_CORNER_RADIUS), Insets.EMPTY
-        )));
-        container.setBorder(new Border(new BorderStroke(
-                LIST_BORDER_COLOR, BorderStrokeStyle.SOLID,
-                new CornerRadii(LIST_CORNER_RADIUS), new BorderWidths(1)
-        )));
+        container.getStyleClass().add(UiTheme.LIST);
         return container;
     }
 
@@ -131,12 +103,10 @@ public class CraftingListPanel extends VBox {
      * Creates the scroll pane for the recipes list.
      */
     private ScrollPane createScrollPane() {
-        ScrollPane scrollPane = new ScrollPane(recipesContainer);
+        var scrollPane = new ScrollPane(recipesContainer);
         scrollPane.setFitToWidth(true);
         scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
-        scrollPane.setBackground(Background.EMPTY);
         scrollPane.setPrefHeight(SCROLL_PANE_HEIGHT);
         return scrollPane;
     }
@@ -144,10 +114,9 @@ public class CraftingListPanel extends VBox {
     /**
      * Creates the title label with consistent styling.
      */
-    private Label createTitleLabel() {
-        Label title = new Label(TITLE_TEXT);
-        title.setFont(TITLE_FONT);
-        title.setTextFill(TEXT_COLOR);
+    private static Label createTitleLabel() {
+        var title = new Label(UiTheme.caps(TITLE_TEXT));
+        title.getStyleClass().add(UiTheme.PILL);
         return title;
     }
 
@@ -155,11 +124,12 @@ public class CraftingListPanel extends VBox {
      * Creates the craft button with consistent styling and behavior.
      */
     private Button createCraftButton() {
-        Button button = new Button(CRAFT_BUTTON_TEXT);
+        var button = new Button(UiTheme.caps(CRAFT_BUTTON_TEXT));
         button.setPrefWidth(Double.MAX_VALUE);
-        button.setFont(BUTTON_FONT);
         button.setDisable(true);
-        button.setOnAction(e -> {
+        // A focused button would take SPACE and craft again instead of centring the camera
+        button.setFocusTraversable(false);
+        button.setOnAction((ActionEvent e) -> {
             if (selectedRecipe != null && onCraftButtonClicked != null) {
                 onCraftButtonClicked.run();
             }
@@ -168,13 +138,15 @@ public class CraftingListPanel extends VBox {
     }
 
     /**
-     * Sets the list of recipes to display.
+     * Sets the list of recipes to display. The recipes that can be crafted are listed first and the others after them,
+     * greyed but still selectable, each group in the order the recipes were given.
      *
      * @param recipes List of available recipes (null will be treated as empty)
      */
     public void setRecipes(List<Recipe> recipes) {
         recipes = Objects.requireNonNullElse(recipes, Collections.emptyList());
         recipesContainer.getChildren().clear();
+        cells.clear();
         setSelectedRecipe(null);
 
         if (recipes.isEmpty()) {
@@ -183,14 +155,68 @@ public class CraftingListPanel extends VBox {
         }
 
         populateRecipeList(recipes);
+        arrange();
+    }
+
+    /**
+     * Tells the list which recipes can be crafted now, and lists them first. The list calls this again whenever the
+     * inventory changes. The selection and the scroll position are kept, and the order inside each group stays that of
+     * the recipes as they were given.
+     *
+     * @param canCraft tells whether a recipe can be crafted with what the player holds
+     */
+    public void setCraftability(Predicate<Recipe> canCraft) {
+        this.canCraft = Objects.requireNonNull(canCraft, "canCraft");
+        arrange();
+    }
+
+    /**
+     * Marks every cell as craftable or not, puts the craftable ones first and keeps the craft button in line with the
+     * selected recipe.
+     */
+    private void arrange() {
+        // Each recipe is asked once per refresh, and the order is worked out only when an answer changed
+        boolean changed = recipesContainer.getChildren().size() != cells.size();
+        var selectedIsCraftable = false;
+        for (CraftableItemCell cell : cells) {
+            final boolean craftable = canCraft.test(cell.getRecipe());
+            changed |= craftable != cell.isCraftable();
+            cell.setCraftable(craftable);
+            // The answer for the selected recipe is taken here, so the button needs no second pass over the cells
+            if (craftable && cell.getRecipe().equals(selectedRecipe)) {
+                selectedIsCraftable = true;
+            }
+        }
+        // With no cells the container holds the empty list notice, which must stay
+        if (changed && !cells.isEmpty()) {
+            // A stable sort: false sorts before true, so the craftable cells come first and keep their relative order
+            List<CraftableItemCell> ordered = cells.stream()
+                    .sorted(Comparator.comparing((CraftableItemCell cell) -> !cell.isCraftable()))
+                    .toList();
+            if (!ordered.equals(recipesContainer.getChildren())) {
+                recipesContainer.getChildren().setAll(ordered);
+            }
+        }
+        updateCraftButton(selectedIsCraftable);
+    }
+
+    /** Keeps the button in line with a newly selected recipe, which is asked about once, at the moment of selection. */
+    private void updateCraftButton() {
+        updateCraftButton(selectedRecipe != null && canCraft.test(selectedRecipe));
+    }
+
+    private void updateCraftButton(boolean selectedIsCraftable) {
+        if (craftButton.isDisabled() == selectedIsCraftable) {
+            craftButton.setDisable(!selectedIsCraftable);
+        }
     }
 
     /**
      * Displays an indicator when no recipes are available.
      */
     private void showEmptyListIndicator() {
-        Label emptyLabel = new Label(EMPTY_LIST_TEXT);
-        emptyLabel.setTextFill(EMPTY_TEXT_COLOR);
+        var emptyLabel = new Label(UiTheme.caps(EMPTY_LIST_TEXT));
+        emptyLabel.getStyleClass().add(UiTheme.MUTED);
         recipesContainer.getChildren().add(emptyLabel);
     }
 
@@ -199,9 +225,9 @@ public class CraftingListPanel extends VBox {
      */
     private void populateRecipeList(List<Recipe> recipes) {
         for (Recipe recipe : recipes) {
-            CraftableItemCell cell = new CraftableItemCell(recipe);
+            var cell = new CraftableItemCell(recipe);
             cell.setOnMouseClicked(e -> handleRecipeSelection(recipe));
-            recipesContainer.getChildren().add(cell);
+            cells.add(cell);
         }
     }
 
@@ -230,19 +256,17 @@ public class CraftingListPanel extends VBox {
 
         if (recipe != null) {
             activateSelection(recipe);
-            craftButton.setDisable(false);
-        } else {
-            craftButton.setDisable(true);
         }
+        updateCraftButton();
     }
 
     /**
      * Clears all previous selection states.
      */
     private void clearPreviousSelection() {
-        recipesContainer.getChildren().forEach(node -> {
-            if (node instanceof CraftableItemCell) {
-                ((CraftableItemCell) node).setSelected(false);
+        recipesContainer.getChildren().forEach((Node node) -> {
+            if (node instanceof CraftableItemCell cell) {
+                cell.setSelected(false);
             }
         });
     }
@@ -274,27 +298,12 @@ public class CraftingListPanel extends VBox {
     /**
      * Represents a single craftable recipe item in the list.
      */
-    private class CraftableItemCell extends HBox {
-        private static final Border SELECTED_BORDER = new Border(new BorderStroke(
-                CELL_SELECTED_BORDER, BorderStrokeStyle.SOLID,
-                new CornerRadii(CELL_CORNER_RADIUS), new BorderWidths(1))
-        );
-        private static final Border DEFAULT_BORDER = new Border(new BorderStroke(
-                Color.TRANSPARENT, BorderStrokeStyle.SOLID,
-                CornerRadii.EMPTY, BorderWidths.DEFAULT)
-        );
-        private static final Background SELECTED_BACKGROUND = new Background(
-                new BackgroundFill(CELL_BG_COLOR, new CornerRadii(CELL_CORNER_RADIUS), Insets.EMPTY)
-        );
-        private static final Background DEFAULT_BACKGROUND = new Background(
-                new BackgroundFill(Color.TRANSPARENT, CornerRadii.EMPTY, Insets.EMPTY)
-        );
-        private static final Background HOVER_BACKGROUND = new Background(
-                new BackgroundFill(CELL_HOVER_COLOR, new CornerRadii(CELL_CORNER_RADIUS), Insets.EMPTY)
-        );
-
+    private static final class CraftableItemCell extends HBox {
         private final Recipe recipe;
-        private boolean selected;
+        private ImageView icon;
+        private boolean craftable = true;
+        /** True once the cell has been styled for its craftability, so an unchanged state costs nothing. */
+        private boolean styled;
 
         /**
          * Creates a new craftable item cell.
@@ -303,11 +312,9 @@ public class CraftingListPanel extends VBox {
          */
         public CraftableItemCell(Recipe recipe) {
             this.recipe = Objects.requireNonNull(recipe, "Recipe cannot be null");
-            this.selected = false;
 
             configureCellLayout();
             initializeCellComponents();
-            setupEventHandlers();
         }
 
         /**
@@ -316,9 +323,7 @@ public class CraftingListPanel extends VBox {
         private void configureCellLayout() {
             setSpacing(LIST_SPACING);
             setAlignment(Pos.CENTER_LEFT);
-            setPadding(new Insets(CELL_PADDING));
-            setBackground(DEFAULT_BACKGROUND);
-            setBorder(DEFAULT_BORDER);
+            getStyleClass().add(UiTheme.CELL);
             setPickOnBounds(true);
         }
 
@@ -326,75 +331,47 @@ public class CraftingListPanel extends VBox {
          * Initializes the cell's UI components.
          */
         private void initializeCellComponents() {
-            ImageView imageView = createItemImageView();
-            Label nameLabel = createNameLabel();
-            getChildren().addAll(imageView, nameLabel);
+            icon = createItemImageView();
+            var nameLabel = createNameLabel();
+            getChildren().addAll(icon, nameLabel);
         }
 
         /**
          * Creates the item image view.
          */
         private ImageView createItemImageView() {
-            ImageView imageView = new ImageView(getItemImage(recipe.getOutputItemType()));
-            imageView.setFitWidth(ITEM_IMAGE_SIZE);
-            imageView.setFitHeight(ITEM_IMAGE_SIZE);
-            imageView.setPreserveRatio(true);
-            return imageView;
+            return ItemIcons.view(recipe.getOutputItemType(), ITEM_IMAGE_SIZE);
         }
 
         /**
          * Creates the recipe name label.
          */
         private Label createNameLabel() {
-            Label label = new Label(recipe.getName());
-            label.setFont(NAME_FONT);
-            label.setTextFill(TEXT_COLOR);
+            var label = new Label(UiTheme.caps(recipe.getName()));
             label.setPickOnBounds(true);
             return label;
         }
 
-        /**
-         * Sets up mouse event handlers.
-         */
-        private void setupEventHandlers() {
-            setOnMouseEntered(e -> handleMouseEnter());
-            setOnMouseExited(e -> handleMouseExit());
-            setOnMouseClicked(e -> handleMouseClick());
-        }
-
-        /**
-         * Handles mouse enter event.
-         */
-        private void handleMouseEnter() {
-            if (!selected) {
-                setBackground(HOVER_BACKGROUND);
-            }
-        }
-
-        /**
-         * Handles mouse exit event.
-         */
-        private void handleMouseExit() {
-            if (!selected) {
-                setBackground(DEFAULT_BACKGROUND);
-            }
-        }
-
-        /**
-         * Handles mouse click event.
-         */
-        private void handleMouseClick() {
-            if (!selected) {
-                setSelected(true);
-                CraftingListPanel.this.setSelectedRecipe(recipe);
-                if (onRecipeSelected != null) {
-                    onRecipeSelected.accept(recipe);
-                }
-            }
-        }
-
         public Recipe getRecipe() {
             return recipe;
+        }
+
+        boolean isCraftable() {
+            return craftable;
+        }
+
+        /**
+         * Greys the cell when the recipe cannot be crafted. The cell stays selectable so the player can read what the
+         * recipe needs.
+         */
+        void setCraftable(boolean craftable) {
+            if (styled && this.craftable == craftable) {
+                return;
+            }
+            styled = true;
+            this.craftable = craftable;
+            UiTheme.setClass(this, UiTheme.CELL_UNAVAILABLE, !craftable);
+            UiTheme.setIconUnavailable(icon, !craftable);
         }
 
         /**
@@ -403,39 +380,9 @@ public class CraftingListPanel extends VBox {
          * @param selected True to select, false to deselect
          */
         public void setSelected(boolean selected) {
-            this.selected = selected;
-            if (selected) {
-                setBackground(SELECTED_BACKGROUND);
-                setBorder(SELECTED_BORDER);
-            } else {
-                setBackground(DEFAULT_BACKGROUND);
-                setBorder(DEFAULT_BORDER);
-            }
+            UiTheme.setClass(this, UiTheme.CELL_SELECTED, selected);
         }
 
-        /**
-         * Retrieves the item image for display.
-         */
-        private Image getItemImage(ItemType itemType) {
-            SpriteManager.SpriteMetadata metadata = SpriteManager.getInstance().getItemSprite(itemType);
-            if (metadata != null && metadata.getImage() != null) {
-                return metadata.getImage();
-            }
-            return generateFallbackImage(itemType);
-        }
-
-        /**
-         * Generates a fallback image when no sprite is available.
-         */
-        private Image generateFallbackImage(ItemType itemType) {
-            Canvas canvas = new Canvas(ITEM_IMAGE_SIZE, ITEM_IMAGE_SIZE);
-            GraphicsContext gc = canvas.getGraphicsContext2D();
-            gc.clearRect(0, 0, ITEM_IMAGE_SIZE, ITEM_IMAGE_SIZE);
-            FxItemDrawingHelper.drawFallbackShape(
-                    gc, 0, 0, ITEM_IMAGE_SIZE, ITEM_IMAGE_SIZE, itemType, 1.0
-            );
-            return canvas.snapshot(null, null);
-        }
     }
 
 }

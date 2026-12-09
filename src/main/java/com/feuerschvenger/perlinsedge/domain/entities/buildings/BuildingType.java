@@ -1,6 +1,10 @@
 package com.feuerschvenger.perlinsedge.domain.entities.buildings;
 
-import javafx.scene.paint.Color;
+import com.feuerschvenger.perlinsedge.domain.crafting.CraftingStation;
+import com.feuerschvenger.perlinsedge.domain.utils.Rgba;
+
+import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Defines all building types available in the game with their properties.
@@ -13,25 +17,21 @@ public enum BuildingType {
     // ==================================================================
     //  Structural Buildings
     // ==================================================================
-    WALL(
-            "A sturdy wall block, keeping out the baddies and making your fortress strong.",
-            Color.GRAY
-    ),
-    DOOR(
-            "A door that swings open to new adventures, or slams shut on pesky intruders.",
-            Color.BROWN
-    ),
     BRIDGE(
             "A bridge block, connecting distant lands and making travel a breeze.",
-            Color.DARKGOLDENROD
+            Rgba.DARK_GOLDENROD
     ),
-    DOCK(
-            "A dock for fishing, docking boats, or just hanging out by the water.",
-            Color.DARKBLUE
+    COBBLESTONE_PATH(
+            "A cobblestone path: paves the ground for looks only, and you walk on it just the same.",
+            Rgba.DIM_GRAY.brighter()
+    ),
+    FENCE_GATE(
+            "A gate in your fence: click it to swing it open for yourself or shut against the critters.",
+            Rgba.BROWN
     ),
     FENCE(
             "A fence to keep the critters out and your garden safe from nibblers.",
-            Color.BROWN.brighter()
+            Rgba.BROWN.brighter()
     ),
 
     // ==================================================================
@@ -39,19 +39,23 @@ public enum BuildingType {
     // ==================================================================
     CHEST(
             "A reliable chest, ideal for stashing treasures and hoarding snacks.",
-            Color.BROWN.darker()
+            Rgba.BROWN.darker()
     ),
     FURNACE(
-            "A blazing furnace, ready to melt down ore or cook a midnight snack.",
-            Color.DARKRED
+            "A blazing furnace, ready to melt down ore and burn logs into charcoal.",
+            Rgba.DARK_RED
+    ),
+    STONE_OVEN(
+            "A stone oven that turns raw meat into a proper meal, one log for every couple of pieces.",
+            Rgba.DIM_GRAY.brighter()
     ),
     ANVIL(
             "The trusty anvil for forging weapons, tools, and heroic dreams.",
-            Color.DIMGRAY
+            Rgba.DIM_GRAY
     ),
     WORKBENCH(
             "A humble workbench, where ideas take shape and stuff gets crafted.",
-            Color.PERU
+            Rgba.PERU
     ),
 
     // ==================================================================
@@ -59,11 +63,11 @@ public enum BuildingType {
     // ==================================================================
     STANDING_TORCH(
             "A beacon in the dark, lighting the way for weary adventurers.",
-            Color.ORANGE
+            Rgba.ORANGE
     ),
     CAMPFIRE(
             "A cozy campfire, perfect for warmth and swapping survival stories.",
-            Color.RED
+            Rgba.RED
     ),
 
     // ==================================================================
@@ -71,15 +75,24 @@ public enum BuildingType {
     // ==================================================================
     BED(
             "A soft bed that guarantees rest after a long day of exploration.",
-            Color.LIGHTPINK
+            Rgba.LIGHT_PINK
+    ),
+    SLEEPING_BAG(
+            "A straw sleeping bag. Not much, but it beats waking up in the wild.",
+            Rgba.PERU.brighter()
     );
+
+    /** Rotation count of a piece whose front turns through the four edges of its tile. */
+    private static final int FOUR_WAY_ROTATIONS = 4;
+    /** Rotation count of a piece that runs along one of the two diagonals of its tile. */
+    private static final int TWO_WAY_ROTATIONS = 2;
 
     // ==================================================================
     //  Instance Properties
     // ==================================================================
     private final String displayName;
     private final String description;
-    private final Color baseColor;
+    private final Rgba baseColor;
 
     // ==================================================================
     //  Constructor
@@ -91,10 +104,68 @@ public enum BuildingType {
      * @param description Flavor text explaining the building's purpose
      * @param baseColor   Primary color for visual representation
      */
-    BuildingType(String description, Color baseColor) {
+    BuildingType(String description, Rgba baseColor) {
         this.description = description;
         this.baseColor = baseColor;
         this.displayName = generateDisplayName(name());
+    }
+
+    // ==================================================================
+    //  Rotation
+    // ==================================================================
+
+    /**
+     * Gives how many ways a piece of this type can face. A four way piece has a front that turns through the four edges
+     * of its tile, a two way piece runs along one of the two diagonals of its tile, and the others look the same
+     * whichever way they are placed.
+     * <p>
+     * A four way piece has rotation 0 when its front faces the lower right edge of the tile on the screen, 1 for the
+     * lower left, 2 for the upper left and 3 for the upper right, so one turn of the rotation key is a quarter turn
+     * clockwise seen from above. A two way piece has rotation 0 when it runs between the upper left and the lower right
+     * edge, which is along the tile X axis, and 1 when it runs between the upper right and the lower left edge, which
+     * is along the tile Y axis.
+     *
+     * @return 4, 2 or 1
+     */
+    public int rotationCount() {
+        return switch (this) {
+            case CHEST, FURNACE, STONE_OVEN, ANVIL, WORKBENCH, BED, SLEEPING_BAG -> FOUR_WAY_ROTATIONS;
+            case BRIDGE, FENCE_GATE -> TWO_WAY_ROTATIONS;
+            default -> 1;
+        };
+    }
+
+    /**
+     * Tells whether a piece of this type is a floor, which lies in its own layer of the tile under the other pieces. A
+     * bridge is a floor that makes water walkable, and of the other pieces only the standing torch can be put on one. A
+     * cobblestone path is a floor that only changes how land looks, so every piece that stands on land can stand on it.
+     *
+     * @return true for the bridge and the cobblestone path
+     */
+    public boolean isFloor() {
+        return this == BRIDGE || this == COBBLESTONE_PATH;
+    }
+
+    /** @return true when the rotation key changes how a piece of this type faces */
+    public boolean isRotatable() {
+        return rotationCount() > 1;
+    }
+
+    // ==================================================================
+    //  Crafting
+    // ==================================================================
+
+    /**
+     * Gives the place of crafting a piece of this type opens when it is clicked.
+     *
+     * @return the workbench or the anvil station, empty for a piece that is no crafting station
+     */
+    public Optional<CraftingStation> craftingStation() {
+        return switch (this) {
+            case WORKBENCH -> Optional.of(CraftingStation.WORKBENCH);
+            case ANVIL -> Optional.of(CraftingStation.ANVIL);
+            default -> Optional.empty();
+        };
     }
 
     // ==================================================================
@@ -112,7 +183,7 @@ public enum BuildingType {
     }
 
     /** @return Base color for visual representation */
-    public Color getBaseColor() {
+    public Rgba getBaseColor() {
         return baseColor;
     }
 
@@ -130,15 +201,17 @@ public enum BuildingType {
     private static String generateDisplayName(String enumName) {
         // Split by underscores and process each part
         String[] parts = enumName.split("_");
-        StringBuilder builder = new StringBuilder();
+        var builder = new StringBuilder();
 
-        for (int i = 0; i < parts.length; i++) {
+        for (var i = 0; i < parts.length; i++) {
             String part = parts[i];
-            if (part.isEmpty()) continue;
+            if (part.isEmpty()) {
+                continue;
+            }
 
             // Capitalize first letter, lowercase the rest
             builder.append(Character.toUpperCase(part.charAt(0)))
-                    .append(part.substring(1).toLowerCase());
+                    .append(part.substring(1).toLowerCase(Locale.ROOT));
 
             if (i < parts.length - 1) {
                 builder.append(" ");

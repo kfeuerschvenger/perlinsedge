@@ -1,8 +1,12 @@
 package com.feuerschvenger.perlinsedge.ui.view.utils;
 
 import javafx.geometry.Insets;
-import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
+import com.feuerschvenger.perlinsedge.ui.view.UiTheme;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.RowConstraints;
+import javafx.scene.layout.StackPane;
 
 import java.util.Collections;
 import java.util.List;
@@ -14,11 +18,10 @@ import java.util.Objects;
  */
 public final class GridUtils {
     // Layout configuration constants
-    private static final int GRID_PADDING = 10;
+    private static final int GRID_PADDING = 14;
     private static final int GRID_SPACING = 5;
-    private static final Color GRID_BG_COLOR = Color.rgb(50, 50, 50, 0.5);
-    private static final int PLAYER_COLS = 6; // Fixed column count for player inventory
-    private static final int PLAYER_ROWS = 3; // Fixed row count for player inventory
+    private static final int PLAYER_COLS = 6; // Six by three: the 18 inventory slots, narrower and squarer than a row of nine
+    private static final int PLAYER_ROWS = 3;
     private static final int MAX_NON_PLAYER_COLS = 6; // Maximum columns for secondary containers
 
     // Private constructor to prevent instantiation (utility class)
@@ -72,11 +75,11 @@ public final class GridUtils {
      * Initializes a base grid with consistent styling and spacing.
      */
     private static GridPane initializeBaseGrid() {
-        GridPane grid = new GridPane();
+        var grid = new GridPane();
         grid.setHgap(GRID_SPACING);
         grid.setVgap(GRID_SPACING);
         grid.setPadding(new Insets(GRID_PADDING));
-        grid.setBackground(new Background(new BackgroundFill(GRID_BG_COLOR, new CornerRadii(5), Insets.EMPTY)));
+        grid.getStyleClass().add(UiTheme.GRID);
         return grid;
     }
 
@@ -111,15 +114,15 @@ public final class GridUtils {
      */
     private static void configureGridConstraints(GridPane grid, int cols, int rows) {
         // Configure columns with equal growth priority
-        for (int i = 0; i < cols; i++) {
-            ColumnConstraints colConstraints = new ColumnConstraints();
+        for (var i = 0; i < cols; i++) {
+            var colConstraints = new ColumnConstraints();
             colConstraints.setHgrow(Priority.ALWAYS);
             grid.getColumnConstraints().add(colConstraints);
         }
 
         // Configure rows with equal growth priority
-        for (int i = 0; i < rows; i++) {
-            RowConstraints rowConstraints = new RowConstraints();
+        for (var i = 0; i < rows; i++) {
+            var rowConstraints = new RowConstraints();
             rowConstraints.setVgrow(Priority.ALWAYS);
             grid.getRowConstraints().add(rowConstraints);
         }
@@ -133,7 +136,7 @@ public final class GridUtils {
      * @param cols Number of columns in the grid
      */
     private static void populateGridSlots(GridPane grid, List<StackPane> slots, int cols) {
-        for (int i = 0; i < slots.size(); i++) {
+        for (var i = 0; i < slots.size(); i++) {
             int row = i / cols;
             int col = i % cols;
             grid.add(slots.get(i), col, row);

@@ -1,61 +1,71 @@
 package com.feuerschvenger.perlinsedge.domain.strategies;
 
-import com.feuerschvenger.perlinsedge.domain.entities.enemies.Enemy;
-import com.feuerschvenger.perlinsedge.domain.entities.Player;
-import com.feuerschvenger.perlinsedge.domain.world.model.TileMap;
+import com.feuerschvenger.perlinsedge.config.AppConfig;
+import com.feuerschvenger.perlinsedge.domain.entities.Entity;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.Creature;
+import com.feuerschvenger.perlinsedge.domain.entities.creatures.CreatureContext;
 
 /**
- * Implements the movement behavior for Mimic enemies.
- * Mimics are generally stationary until aggroed.
+ * Movement of a mimic: it stays still until the player comes within the aggro range of
+ * {@code AppConfig.enemies().mimic()} or hurts it, then it walks the shortest path to the player. It gives up under
+ * the same leash rules as every walking enemy and goes back to being a still chest. See {@link WalkingChaser}.
  */
-public class MimicMovementStrategy implements EnemyMovementStrategy {
-    private boolean aggroed = false;
+public class MimicMovementStrategy implements CreatureMovementStrategy {
+
     private static final double MOVE_SPEED_AGGRO = 3.0; // Tiles per second when aggroed
 
-    public MimicMovementStrategy() {
-        // Constructor
+    private final WalkingChaser chaser;
+
+    /**
+     * Creates a mimic movement that waits as a chest and chases the player once it is woken by the aggro range or by
+     * a hit.
+     *
+     * @param seed seed of its waits for a tile another enemy holds, such as {@link SpawnSeed#of(int, int)}
+     */
+    public MimicMovementStrategy(long seed) {
+        this.chaser = new WalkingChaser(MOVE_SPEED_AGGRO, AppConfig.getInstance().enemies().mimic(), seed);
     }
 
+    /**
+     * Runs one update of the chase of the mimic.
+     *
+     * @param self      the mimic
+     * @param deltaTime time since last update in seconds
+     * @param context   what the mimic can see of the world: the map, the player and the occupancy
+     */
     @Override
-    public void updateMovement(Enemy enemy, double deltaTime, TileMap map, Player player) {
-        // Mimics are usually stationary, or move slowly when aggroed
-        enemy.snapshot(); // Snapshot for interpolation
+    public void updateMovement(Creature self, double deltaTime, CreatureContext context) {
+        chaser.update(self, deltaTime, context.map(), context.player(), context.occupancy());
+    }
 
+    /**
+     * A hit wakes the mimic even from outside its activation range, and every hit renews the alert so a mimic that
+     * keeps being hurt from afar keeps chasing.
+     *
+     * @param self   the mimic that was hurt
+     * @param source who dealt the damage, or null when the source is not known
+     */
+    @Override
+    public void onHurt(Creature self, Entity source) {
+        setAggroed(true);
+    }
+
+    /**
+     * Wakes or calms the mimic.
+     *
+     * @param aggroed true to start a chase that holds for the lose time whatever the distance, see
+     *                {@link ChaseLeash#alert()}, false to end it
+     */
+    public void setAggroed(boolean aggroed) {
         if (aggroed) {
-            // Simple direct movement towards player when aggroed
-            double dx = player.getCurrentTileX() - enemy.getPosX();
-            double dy = player.getCurrentTileY() - enemy.getPosY();
-            double dist = Math.hypot(dx, dy);
-
-            if (dist > 0.1) { // If not very close to target tile center
-                double maxStep = MOVE_SPEED_AGGRO * deltaTime;
-                double px = enemy.getPosX();
-                double py = enemy.getPosY();
-                px += (dx / dist) * maxStep;
-                py += (dy / dist) * maxStep;
-                enemy.setPosX(px);
-                enemy.setPosY(py);
-
-                // Update currentTileX/Y once target tile is reached
-                if (Math.hypot(player.getCurrentTileX() - enemy.getPosX(), player.getCurrentTileY() - enemy.getPosY()) < 0.5) {
-                    enemy.setCurrentTileX(player.getCurrentTileX());
-                    enemy.setCurrentTileY(player.getCurrentTileY());
-                }
-            } else {
-                enemy.setCurrentTileX(player.getCurrentTileX());
-                enemy.setCurrentTileY(player.getCurrentTileY());
-                enemy.setPosX(enemy.getCurrentTileX());
-                enemy.setPosY(enemy.getCurrentTileY());
-            }
+            chaser.alert();
+        } else {
+            chaser.release();
         }
     }
 
-    public void setAggroed(boolean aggroed) {
-        this.aggroed = aggroed;
-    }
-
+    /** @return true while the mimic is chasing the player */
     public boolean isAggroed() {
-        return aggroed;
+        return chaser.isChasing();
     }
-
 }

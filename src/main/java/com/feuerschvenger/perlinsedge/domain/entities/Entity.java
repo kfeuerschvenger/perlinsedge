@@ -1,10 +1,15 @@
 package com.feuerschvenger.perlinsedge.domain.entities;
 
+import com.feuerschvenger.perlinsedge.domain.combat.Projectile;
+import com.feuerschvenger.perlinsedge.domain.combat.ShotImpacts;
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * Base class for all game entities (Player, Enemies, NPCs, etc.).
  * Provides core functionality for positioning, health management, death handling,
  * and smooth rendering through position interpolation.
  */
+@Slf4j
 public abstract class Entity {
     // ==================================================================
     //  Direction Constants (8-way movement)
@@ -24,12 +29,20 @@ public abstract class Entity {
     // ==================================================================
 
     // Tile-based coordinates
-    protected int currentTileX, currentTileY;  // Current tile position
-    protected int targetTileX, targetTileY;    // Movement target tile position
+    // Current tile position
+    protected int currentTileX;
+    protected int currentTileY;
+    // Movement target tile position
+    protected int targetTileX;
+    protected int targetTileY;
 
     // Interpolated positions for smooth rendering
-    protected double prevX, prevY;  // Previous frame's position
-    protected double posX, posY;    // Current frame's position
+    // Previous frame's position
+    protected double prevX;
+    protected double prevY;
+    // Current frame's position
+    protected double posX;
+    protected double posY;
 
     // ==================================================================
     //  Health State
@@ -37,7 +50,7 @@ public abstract class Entity {
 
     protected double health;
     protected final double maxHealth;  // Immutable max health
-    protected boolean isDead = false;
+    protected boolean isDead;
 
     // ==================================================================
     //  Constructor
@@ -50,7 +63,7 @@ public abstract class Entity {
      * @param startY    Initial Y tile coordinate
      * @param maxHealth Maximum health for this entity
      */
-    public Entity(int startX, int startY, double maxHealth) {
+    protected Entity(int startX, int startY, double maxHealth) {
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         setPosition(startX, startY);
@@ -66,7 +79,7 @@ public abstract class Entity {
      * @param x New X tile coordinate
      * @param y New Y tile coordinate
      */
-    public void setPosition(int x, int y) {
+    public final void setPosition(int x, int y) {
         this.currentTileX = x;
         this.currentTileY = y;
         this.targetTileX = x;
@@ -99,6 +112,26 @@ public abstract class Entity {
     }
 
     /**
+     * Interpolated X position, the scalar form of {@link #getInterpolatedPosition(double)} that allocates nothing.
+     *
+     * @param alpha Interpolation factor (0.0 = previous frame, 1.0 = current frame)
+     * @return interpolated X
+     */
+    public double getInterpolatedX(double alpha) {
+        return prevX + (posX - prevX) * alpha;
+    }
+
+    /**
+     * Interpolated Y position, the scalar form of {@link #getInterpolatedPosition(double)} that allocates nothing.
+     *
+     * @param alpha Interpolation factor (0.0 = previous frame, 1.0 = current frame)
+     * @return interpolated Y
+     */
+    public double getInterpolatedY(double alpha) {
+        return prevY + (posY - prevY) * alpha;
+    }
+
+    /**
      * Checks if the entity has reached its movement target.
      */
     public boolean reachedPathTarget() {
@@ -115,7 +148,9 @@ public abstract class Entity {
      * @param amount Damage amount to apply
      */
     public void takeDamage(double amount) {
-        if (isDead) return;
+        if (isDead) {
+            return;
+        }
 
         health = Math.max(0, health - amount);
 
@@ -125,13 +160,32 @@ public abstract class Entity {
     }
 
     /**
+     * Restores health, never beyond the maximum. A dead entity is not healed: it comes back through
+     * {@link #revive(int, int)}.
+     *
+     * @param amount Health to restore; zero or less changes nothing
+     * @return the health actually restored, 0 when the entity is dead, already at full health or amount is not positive
+     */
+    public double heal(double amount) {
+        if (isDead || amount <= 0) {
+            return 0;
+        }
+
+        final double restored = Math.min(amount, maxHealth - health);
+        health += restored;
+        return restored;
+    }
+
+    /**
      * Handles death logic. Can be overridden by subclasses for custom behavior.
      */
     public void handleDeath() {
-        if (isDead) return;
+        if (isDead) {
+            return;
+        }
 
         isDead = true;
-        System.out.println(this.getClass().getSimpleName() + " has died!");
+        log.info("{} has died", this.getClass().getSimpleName());
     }
 
     /**
@@ -144,7 +198,7 @@ public abstract class Entity {
         isDead = false;
         health = maxHealth;
         setPosition(x, y);
-        System.out.println(this.getClass().getSimpleName() + " respawned at (" + x + ", " + y + ")");
+        log.info("{} respawned at ({}, {})", this.getClass().getSimpleName(), x, y);
     }
 
     // ==================================================================
@@ -156,6 +210,22 @@ public abstract class Entity {
      * Implementations should return the appropriate offset for their sprite.
      */
     public abstract double getRenderOffsetY();
+
+    /**
+     * Gives the side this entity fights for, which decides who its blows provoke and who it may hurt.
+     *
+     * @return the faction of this entity
+     */
+    public abstract Faction faction();
+
+    /**
+     * Takes a shot that has hit this entity: the entity hands itself to the matching method of the impacts, so the
+     * world reacts to a hit on a creature and to a hit on the player without asking which one it was.
+     *
+     * @param shot    the shot that hit this entity
+     * @param impacts what the world does when a shot lands
+     */
+    public abstract void receive(Projectile shot, ShotImpacts impacts);
 
     // ==================================================================
     //  Getters
