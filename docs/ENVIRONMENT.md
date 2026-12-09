@@ -23,10 +23,10 @@ java -jar target/perlins-edge-1.0-SNAPSHOT-<platform>.jar
 | Tool | Version | Note |
 |---|---|---|
 | JDK | 25 | The compiler is set to `release` 25, so an older JDK cannot build it. CI uses Temurin 25 |
-| Maven | 3.9.16 through the wrapper | `mvnw` and `mvnw.cmd` download it on first use, no system Maven needed |
+| Maven | 3.10.2 through the wrapper | `mvnw` and `mvnw.cmd` download it on first use, no system Maven needed |
 | JavaFX | 27.0.1 | Pulled from Maven Central as platform jars, no JavaFX SDK to install |
 | Lombok | 1.18.48 | An annotation processor, `provided` scope. Your IDE needs the Lombok plugin or its annotation processing switched on |
-| Logging | SLF4J 2.0.20 with Logback 1.6.6 | Console only, at INFO, configured in `src/main/resources/logback.xml` |
+| Logging | SLF4J 2.0.20 with Logback 1.6.8 | Console only, at INFO, configured in `src/main/resources/logback.xml` |
 | Tests | JUnit 6.1.3 | See [TESTING.md](TESTING.md) |
 
 The game needs a display. `GameApplication` reads the screen size through `java.awt`, so a headless JVM cannot start it, and the game opens full screen.
